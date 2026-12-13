@@ -3,1800 +3,1241 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Color Clash — Batalla de Colores</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PeerJS para multijugador P2P sin backend ni base de datos -->
+  <title>Color Clash — Batalla de Territorio</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <!-- Fuente Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2a;
+      --panel-2: #1b243b;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
     * {
       box-sizing: border-box;
+      user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
+
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #0f172a;
-      color: #f8fafc;
       margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-      touch-action: manipulation;
+      background: radial-gradient(circle at top, #151e34 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
-    h1, h2, h3, .font-arcade {
-      font-family: 'Fredoka', sans-serif;
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(19, 26, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+      flex-wrap: wrap;
     }
-    canvas {
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-scores {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .score-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #06101c;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn.small {
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      border-radius: 8px;
+    }
+
+    .lobby-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 22, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 30;
+      overflow-y: auto;
+    }
+
+    .lobby-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.35rem;
+    }
+
+    .subtitle {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .field-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    label {
       display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
     }
-    .btn-arcade {
-      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
-      touch-action: manipulation;
+
+    input[type="text"], select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      outline: none;
     }
-    .btn-arcade:active {
-      transform: translateY(2px) scale(0.98);
+
+    input.initials-input {
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 800;
+      max-width: 150px;
     }
-    @keyframes pulseGlow {
-      0%, 100% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.35); }
-      50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.65); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
     }
-    .glow-card {
-      animation: pulseGlow 3s infinite ease-in-out;
+
+    .player-list {
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 14px;
+      max-height: 170px;
+      overflow-y: auto;
     }
+
+    .player-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.84rem;
+    }
+
+    .player-item:last-child { border-bottom: none; }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .actions .btn { flex: 1; }
+
+    .arena-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      min-height: 0;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+      touch-action: none;
+      background: #0f1626;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(19, 26, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .hidden { display: none !important; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between bg-slate-950 text-slate-100 select-none">
-
-  <!-- Barra superior compacta -->
-  <header class="w-full max-w-5xl mx-auto px-4 py-3 flex items-center justify-between border-b border-slate-800/80">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500 flex items-center justify-center shadow-lg">
-        <span class="text-slate-950 font-arcade font-bold text-lg">CC</span>
-      </div>
-      <div>
-        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-none text-white">Color Clash</h1>
-        <p class="text-[11px] text-slate-400 leading-tight">Conquista el tablero en equipo o todos contra todos</p>
-      </div>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>🎨 COLOR CLASH</span>
+      <span id="roomBadge" class="pill hidden">Sala: <strong id="roomCodeText">------</strong></span>
+      <span id="timerBadge" class="pill hidden">⏱️ <strong id="timerText">02:00</strong></span>
     </div>
-
-    <div class="flex items-center gap-2">
-      <button id="btn-sound" title="Activar/Silenciar sonido"
-        class="btn-arcade p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm flex items-center gap-1.5">
-        <span id="sound-icon">🔊</span>
-        <span class="hidden sm:inline text-xs font-semibold">Sonido</span>
-      </button>
-      <button id="btn-leave" class="hidden btn-arcade px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-semibold">
-        Salir
-      </button>
-    </div>
-  </header>
-
-  <!-- Notificación flotante (Toast) -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-    <div id="toast-msg" class="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-sm font-medium text-white shadow-2xl">
-      Mensaje
+    <div id="hudScores" class="hud-scores"></div>
+    <div style="display:flex; gap:6px;">
+      <button id="shareBtn" class="btn small secondary hidden" type="button">🔗 Copiar enlace</button>
+      <button id="openLobbyBtn" class="btn small secondary" type="button">⚙️ Sala</button>
     </div>
   </div>
 
-  <!-- CONTENIDO PRINCIPAL -->
-  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 py-4 flex flex-col items-center justify-center">
+  <div class="arena-wrap">
+    <canvas id="gameCanvas" width="720" height="540"></canvas>
+  </div>
 
-    <!-- ==================== VISTA 1: INICIO / MENÚ PRINCIPAL ==================== -->
-    <section id="view-home" class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl glow-card">
-      <div class="text-center mb-5">
-        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30 mb-2">
-          Multijugador Online · Sin Registro
-        </span>
-        <h2 class="text-2xl sm:text-3xl font-bold text-white">¡Prepárate para disparar!</h2>
-        <p class="text-xs sm:text-sm text-slate-400 mt-1">Ideal para jugar hablando en llamada (hasta 8 jugadores)</p>
+  <div id="toast" class="toast"></div>
+
+  <div id="lobbyOverlay" class="lobby-overlay">
+    <div class="lobby-card">
+      <h1>🎨 Color Clash</h1>
+      <p class="subtitle">Conquista territorio, apunta con clic/toque y disputa bonus hasta 8 jugadores.</p>
+
+      <div class="field-row">
+        <div style="flex: 1;">
+          <label for="initialsInput">Tus iniciales (2 a 4 letras)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="CAMI" />
+            <button id="randomInitBtn" class="btn small secondary" type="button" title="Siglas aleatorias">🎲</button>
+          </div>
+        </div>
+        <div style="flex: 1;">
+          <label for="roomInput">Código de sala (6 chars)</label>
+          <input id="roomInput" type="text" maxlength="6" placeholder="Ej: K8M4X2" style="text-transform:uppercase;" />
+        </div>
       </div>
 
-      <!-- Perfil del jugador -->
-      <div class="space-y-4 mb-6">
+      <div class="grid-2">
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tu Apodo</label>
-          <div class="flex gap-2">
-            <input id="input-name" type="text" maxlength="14" placeholder="Ej. CaféConPan"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 focus:outline-none text-white font-medium text-sm" />
-            <button id="btn-random-name" title="Nombre aleatorio"
-              class="btn-arcade px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base">
-              🎲
-            </button>
-          </div>
+          <label for="modeSelect">Modo de juego</label>
+          <select id="modeSelect">
+            <option value="ffa">Todos contra todos (FFA)</option>
+            <option value="teams">Equipos (Rojo vs Azul)</option>
+          </select>
         </div>
-
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tu Color Favorito</label>
-          <div id="color-picker" class="grid grid-cols-8 gap-2"></div>
+          <label for="botLevelSelect">Nivel de bots</label>
+          <select id="botLevelSelect">
+            <option value="novice">🟢 Novato (Relax)</option>
+            <option value="tactical" selected>🟡 Táctico (Equilibrado)</option>
+            <option value="nightmare">🔴 Pesadilla (Pro)</option>
+          </select>
         </div>
       </div>
 
-      <!-- Acciones principales -->
-      <div class="space-y-3">
-        <button id="btn-create-room"
-          class="btn-arcade w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-arcade font-bold text-lg shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2">
-          <span>🚀</span> Crear Sala Online
-        </button>
-
-        <div class="relative flex py-1 items-center">
-          <div class="flex-grow border-t border-slate-800"></div>
-          <span class="flex-shrink mx-3 text-xs text-slate-500 font-medium">O ÚNETE CON CÓDIGO</span>
-          <div class="flex-grow border-t border-slate-800"></div>
-        </div>
-
-        <div class="flex gap-2">
-          <input id="input-room-code" type="text" maxlength="6" placeholder="CÓDIGO (6 LETRAS)"
-            class="w-full px-3.5 py-3 rounded-2xl bg-slate-950 border border-slate-700 focus:border-emerald-400 focus:outline-none text-center font-arcade font-bold tracking-widest uppercase text-base text-emerald-300" />
-          <button id="btn-join-room"
-            class="btn-arcade px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-arcade font-bold text-base shadow-lg shadow-emerald-500/20 whitespace-nowrap">
-            Entrar
-          </button>
-        </div>
-
-        <div class="pt-2">
-          <button id="btn-solo-practice"
-            class="btn-arcade w-full py-2.5 px-4 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2">
-            <span>🤖</span> Práctica Rápida vs Bots (Local)
-          </button>
-        </div>
-      </div>
-
-      <p id="connection-status" class="text-center text-xs text-amber-400 mt-3 min-h-[18px]"></p>
-    </section>
-
-    <!-- ==================== VISTA 2: SALA DE ESPERA (LOBBY) ==================== -->
-    <section id="view-lobby" class="hidden w-full max-w-2xl bg-slate-900/95 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl">
-      <!-- Cabecera de sala con código y link -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+      <div class="grid-2">
         <div>
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Código de Sala</span>
-          <div class="flex items-center gap-2.5 mt-0.5">
-            <span id="lobby-code" class="font-arcade text-2xl sm:text-3xl font-bold tracking-widest text-sky-400">------</span>
-            <span id="role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-              ANFITRIÓN
-            </span>
-          </div>
+          <label for="botsCountSelect">Bots a completar</label>
+          <select id="botsCountSelect">
+            <option value="0">0 bots</option>
+            <option value="2">2 bots</option>
+            <option value="3" selected>3 bots</option>
+            <option value="5">5 bots</option>
+            <option value="7">7 bots</option>
+          </select>
         </div>
-
-        <button id="btn-copy-link"
-          class="btn-arcade px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2">
-          <span>🔗</span> <span id="copy-link-text">Copiar enlace para invitar</span>
-        </button>
-      </div>
-
-      <!-- Configuración de la partida (Solo editable por Host) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4">
-        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
-          <label class="block text-xs font-semibold text-slate-400 mb-2">Modo de Juego</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="mode-teams" class="btn-arcade py-2 px-2 rounded-xl text-xs font-bold border transition-colors bg-sky-500 text-slate-950 border-sky-400">
-              🛡️ Por Equipos
-            </button>
-            <button id="mode-ffa" class="btn-arcade py-2 px-2 rounded-xl text-xs font-bold border transition-colors bg-slate-800 text-slate-300 border-slate-700">
-              ⚔️ Todos vs Todos
-            </button>
-          </div>
-          <p id="mode-desc" class="text-[11px] text-slate-400 mt-2">
-            Equipo Izquierda (Azul) vs Equipo Derecha (Rojo). ¡Cooperen por los bonus!
-          </p>
-        </div>
-
-        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col justify-between">
-          <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1">Jugadores en Sala (<span id="player-count">1</span>/8)</label>
-            <p class="text-[11px] text-slate-400">Si faltan compañeros, rellena los espacios con Bots.</p>
-          </div>
-          <div id="host-bot-controls" class="flex gap-2 mt-2.5">
-            <button id="btn-add-bot" class="btn-arcade flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300">
-              + Añadir Bot
-            </button>
-            <button id="btn-remove-bot" class="btn-arcade py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-rose-300">
-              - Quitar Bot
-            </button>
-          </div>
+        <div>
+          <label for="durationSelect">Duración partida</label>
+          <select id="durationSelect">
+            <option value="90">1:30</option>
+            <option value="120" selected>2:00</option>
+            <option value="180">3:00</option>
+          </select>
         </div>
       </div>
 
-      <!-- Lista de jugadores -->
-      <div class="mb-5">
-        <div id="lobby-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      <label>Jugadores en la sala</label>
+      <div id="playerList" class="player-list">
+        <div class="player-item"><span style="color:var(--muted);">Crea o únete a una sala para ver participantes.</span></div>
       </div>
 
-      <!-- Botón iniciar -->
-      <div id="host-start-area">
-        <button id="btn-start-game"
-          class="btn-arcade w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-arcade font-bold text-lg shadow-lg shadow-emerald-500/25">
-          🎮 ¡Comenzar Batalla!
-        </button>
+      <div class="actions">
+        <button id="createRoomBtn" class="btn secondary" type="button">Crear sala</button>
+        <button id="joinRoomBtn" class="btn secondary" type="button">Unirse</button>
+        <button id="startMatchBtn" class="btn" type="button">▶ Iniciar</button>
       </div>
-      <div id="guest-wait-area" class="hidden text-center py-3 rounded-2xl bg-slate-950/70 border border-slate-800 text-sm text-slate-300">
-        ⏳ Esperando a que el anfitrión inicie la partida...
-      </div>
-    </section>
-
-    <!-- ==================== VISTA 3: ARENA DE JUEGO ==================== -->
-    <section id="view-game" class="hidden w-full flex flex-col items-center">
-      <!-- Barra de dominio territorial y temporizador -->
-      <div class="w-full max-w-2xl mb-2.5 space-y-1.5">
-        <div class="flex items-center justify-between text-xs font-bold px-1">
-          <span id="hud-left-label" class="text-sky-400">Territorio</span>
-          <span id="hud-timer" class="font-arcade text-base sm:text-lg px-3 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-amber-300">
-            01:30
-          </span>
-          <span id="hud-right-label" class="text-slate-400">Meta: 85%</span>
-        </div>
-
-        <!-- Barra segmentada de colores -->
-        <div id="territory-bar" class="w-full h-4 sm:h-5 rounded-full bg-slate-800 overflow-hidden flex border border-slate-700 shadow-inner"></div>
-      </div>
-
-      <!-- Contenedor del Canvas cuadrado responsivo -->
-      <div class="relative w-full max-w-[540px] aspect-square rounded-2xl overflow-hidden border-2 border-slate-700 shadow-2xl bg-slate-900">
-        <canvas id="game-canvas" class="w-full h-full cursor-crosshair"></canvas>
-
-        <!-- Overlay de Cuenta Regresiva / Fin de Partida -->
-        <div id="game-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center z-20">
-          <div id="overlay-countdown" class="hidden">
-            <p class="text-sm uppercase tracking-widest text-sky-400 font-bold mb-1">¡Prepárate!</p>
-            <div id="countdown-number" class="font-arcade text-7xl font-bold text-white animate-bounce">3</div>
-          </div>
-
-          <div id="overlay-gameover" class="hidden w-full max-w-sm">
-            <div class="text-4xl mb-2">🏆</div>
-            <h3 id="winner-title" class="font-arcade text-2xl sm:text-3xl font-bold text-white mb-1">¡Victoria!</h3>
-            <p id="winner-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">Dominio total del tablero</p>
-
-            <div id="scoreboard-list" class="space-y-1.5 mb-5 text-left bg-slate-900/90 p-3 rounded-2xl border border-slate-800"></div>
-
-            <div class="flex gap-2">
-              <button id="btn-play-again"
-                class="btn-arcade flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-arcade font-bold text-base shadow-lg">
-                🔄 Jugar de nuevo
-              </button>
-              <button id="btn-back-lobby"
-                class="btn-arcade py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm">
-                Sala
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Controles inferiores accesibles (Touch + Mouse + Teclado) -->
-      <div class="w-full max-w-[540px] mt-3 flex items-center justify-between gap-3">
-        <div class="text-[11px] sm:text-xs text-slate-400 leading-tight">
-          <span class="text-slate-200 font-semibold">Controles:</span> Toca la pantalla, haz clic o pulsa <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200">Espacio</kbd> para disparar. ¡Dispara a los orbes centrales para subir su multiplicador!
-        </div>
-        <button id="btn-fire-mobile"
-          class="btn-arcade shrink-0 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 font-arcade font-bold text-sm sm:text-base shadow-lg shadow-amber-500/20">
-          🔥 DISPARAR
-        </button>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="w-full text-center py-2.5 text-[11px] text-slate-500">
-    Color Clash · Conexión directa navegador a navegador (WebRTC) · Ideal para pausas en equipo
-  </footer>
+    </div>
+  </div>
 
   <script>
-    /**
-     * =========================================================================
-     * COLOR CLASH - MOTOR DE JUEGO Y MULTIJUGADOR P2P (PEERJS)
-     * =========================================================================
-     */
+    const COLS = 36;
+    const ROWS = 27;
+    const CELL_W = 720 / COLS;
+    const CELL_H = 540 / ROWS;
+    const MAX_PLAYERS = 8;
+    const MAX_BONUSES = 2;
 
-    // --- CONSTANTES Y PALETA DE COLORES ---
     const PALETTE = [
-      { id: 0, name: 'Azul Cielo', hex: '#38bdf8', dark: '#0284c7' },
-      { id: 1, name: 'Rojo Coral', hex: '#fb7185', dark: '#e11d48' },
-      { id: 2, name: 'Verde Menta', hex: '#34d399', dark: '#059669' },
-      { id: 3, name: 'Ámbar Sol', hex: '#fbbf24', dark: '#d97706' },
-      { id: 4, name: 'Violeta', hex: '#a78bfa', dark: '#7c3aed' },
-      { id: 5, name: 'Naranja', hex: '#fb923c', dark: '#ea580c' },
-      { id: 6, name: 'Fucsia', hex: '#f472b6', dark: '#db2777' },
-      { id: 7, name: 'Lima', hex: '#a3e635', dark: '#65a30d' }
+      '#38bdf8', '#f97316', '#a855f7', '#22c55e',
+      '#eab308', '#ec4899', '#14b8a6', '#fb7185'
     ];
 
-    const FUN_NAMES = [
-      'CaféExpress', 'SinReunión', 'TecladoRápido', 'ModoAvión',
-      'ViernesYa', 'PizzaLover', 'BugHunter', 'NinjaRemoto',
-      'TazaLlena', 'PixelPro', 'CañónLoco', 'MenteZen'
+    const RANDOM_TAGS = ['ZOR', 'KAX', 'NEX', 'VEX', 'RYO', 'LUK', 'TIX', 'MOK', 'DRA', 'SOL'];
+
+    const POSITIVE_BONUS_TYPES = [
+      { kind: 'good', code: 'x2', label: 'POTENCIA x2', icon: 'x2', color: '#22c55e' },
+      { kind: 'good', code: 'x4', label: 'POTENCIA x4', icon: 'x4', color: '#eab308' },
+      { kind: 'good', code: 'burst', label: 'RÁFAGA +3', icon: '+3', color: '#38bdf8' },
+      { kind: 'good', code: 'bomb', label: 'BOMBA ÁREA', icon: '💣', color: '#f97316' },
+      { kind: 'good', code: 'shield', label: 'ESCUDO', icon: '🛡️', color: '#60a5fa' }
     ];
 
-    const PEER_PREFIX = 'colorclash-team-';
-    const GRID_SIZE = 32; // Tablero cuadrado de 32x32 celdas
-    const MATCH_DURATION = 90; // 90 segundos por partida
-    const WIN_PERCENTAGE = 85; // Victoria anticipada al alcanzar 85%
+    const NEGATIVE_BONUS_TYPES = [
+      { kind: 'bad', code: 'freeze', label: 'CONGELAR', icon: '❄️', color: '#ef4444' },
+      { kind: 'bad', code: 'slow', label: 'LENTO', icon: '🐌', color: '#f43f5e' },
+      { kind: 'bad', code: 'chaos', label: 'CAOS GIRO', icon: '😵‍💫', color: '#a855f7' }
+    ];
 
-    // --- SINTETIZADOR DE SONIDO (WEB AUDIO API SIN ARCHIVOS EXTERNOS) ---
-    class SoundFX {
-      constructor() {
-        this.enabled = true;
-        this.ctx = null;
-      }
-      init() {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
-        }
-      }
-      playTone(freq, type = 'sine', duration = 0.1, vol = 0.12, slideTo = null) {
-        if (!this.enabled) return;
-        try {
-          this.init();
-          if (!this.ctx) return;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-          if (slideTo) {
-            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
-          }
-          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start();
-          osc.stop(this.ctx.currentTime + duration);
-        } catch (e) {}
-      }
-      shoot() { this.playTone(340, 'triangle', 0.11, 0.14, 150); }
-      capture() { this.playTone(520, 'sine', 0.05, 0.04, 680); }
-      bonusHit(level) { this.playTone(400 + level * 60, 'sine', 0.15, 0.15, 700 + level * 80); }
-      bonusClaim() {
-        this.playTone(523, 'triangle', 0.12, 0.18);
-        setTimeout(() => this.playTone(659, 'triangle', 0.12, 0.18), 70);
-        setTimeout(() => this.playTone(784, 'triangle', 0.22, 0.2), 140);
-      }
-      win() {
-        [523, 659, 784, 1046].forEach((f, i) => {
-          setTimeout(() => this.playTone(f, 'triangle', 0.25, 0.18), i * 110);
-        });
-      }
-    }
-    const sfx = new SoundFX();
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
 
-    // --- ESTADO GLOBAL DE LA APLICACIÓN ---
-    const state = {
-      screen: 'home', // 'home' | 'lobby' | 'game'
-      isHost: false,
-      isLocalSolo: false,
-      roomCode: '',
-      myId: '',
-      myName: '',
-      myColorIdx: 0,
-      mode: 'teams', // 'teams' | 'ffa'
-      players: [], // { id, name, colorIdx, team, isBot, ready }
-      peer: null,
-      connections: new Map(), // peerId -> DataConnection (para Host)
-      hostConn: null, // DataConnection al Host (para Guest)
+    const initialsInput = document.getElementById('initialsInput');
+    const randomInitBtn = document.getElementById('randomInitBtn');
+    const roomInput = document.getElementById('roomInput');
+    const modeSelect = document.getElementById('modeSelect');
+    const botLevelSelect = document.getElementById('botLevelSelect');
+    const botsCountSelect = document.getElementById('botsCountSelect');
+    const durationSelect = document.getElementById('durationSelect');
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const startMatchBtn = document.getElementById('startMatchBtn');
+    const openLobbyBtn = document.getElementById('openLobbyBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const lobbyOverlay = document.getElementById('lobbyOverlay');
+    const playerListEl = document.getElementById('playerList');
+    const hudScoresEl = document.getElementById('hudScores');
+    const roomBadge = document.getElementById('roomBadge');
+    const roomCodeText = document.getElementById('roomCodeText');
+    const timerBadge = document.getElementById('timerBadge');
+    const timerText = document.getElementById('timerText');
+    const toastEl = document.getElementById('toast');
 
-      // Estado de la partida activa
-      gameRunning: false,
-      countdown: 0,
-      timeLeft: MATCH_DURATION,
-      grid: new Uint8Array(GRID_SIZE * GRID_SIZE),
-      cannons: [],
-      bullets: [],
-      bonuses: [],
-      particles: [],
-      winnerInfo: null
-    };
+    let peer = null;
+    let connections = [];
+    let isHost = true;
+    let roomCode = '';
+    let localId = 'local_' + Math.random().toString(36).slice(2, 7);
 
-    // --- UTILIDADES ---
-    function generateRoomCode() {
-      // Caracteres sin ambigüedad (sin 0/O, 1/I/L)
-      const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-      let code = '';
-      const array = new Uint32Array(6);
-      window.crypto.getRandomValues(array);
-      for (let i = 0; i < 6; i++) {
-        code += chars[array[i] % chars.length];
-      }
-      return code;
+    let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    let entities = [];
+    let bullets = [];
+    let bonuses = [];
+    let particles = [];
+
+    let matchRunning = false;
+    let matchTimeLeft = 120;
+    let bonusSpawnTimer = 4.0;
+    let lastFrameTime = performance.now();
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
 
-    function showToast(msg, duration = 2600) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-msg').textContent = msg;
-      toast.classList.remove('opacity-0');
-      clearTimeout(toast._timer);
-      toast._timer = setTimeout(() => toast.classList.add('opacity-0'), duration);
+    function randomTag() {
+      return RANDOM_TAGS[Math.floor(Math.random() * RANDOM_TAGS.length)];
     }
 
-    function switchView(viewName) {
-      state.screen = viewName;
-      document.getElementById('view-home').classList.toggle('hidden', viewName !== 'home');
-      document.getElementById('view-lobby').classList.toggle('hidden', viewName !== 'lobby');
-      document.getElementById('view-game').classList.toggle('hidden', viewName !== 'game');
-      document.getElementById('btn-leave').classList.toggle('hidden', viewName === 'home');
+    function sanitizeInitials(raw) {
+      const cleaned = (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      if (cleaned.length >= 2) return cleaned;
+      return randomTag();
     }
 
-    // --- INICIALIZACIÓN DE UI DEL INICIO ---
-    function initHomeUI() {
-      const nameInput = document.getElementById('input-name');
-      nameInput.value = FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)];
+    function randomRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
 
-      document.getElementById('btn-random-name').addEventListener('click', () => {
-        nameInput.value = FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)];
-        sfx.playTone(440, 'sine', 0.08, 0.1);
-      });
-
-      // Selector de color
-      const picker = document.getElementById('color-picker');
-      state.myColorIdx = Math.floor(Math.random() * PALETTE.length);
-      PALETTE.forEach((c, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'w-full aspect-square rounded-xl border-2 transition-transform hover:scale-105';
-        btn.style.backgroundColor = c.hex;
-        btn.dataset.idx = idx;
-        btn.addEventListener('click', () => {
-          state.myColorIdx = idx;
-          updateColorPickerUI();
-          sfx.playTone(380 + idx * 30, 'sine', 0.08, 0.1);
-        });
-        picker.appendChild(btn);
-      });
-      updateColorPickerUI();
-
-      // Revisar si hay ?sala=XXXXXX en la URL
+    function initQueryRoom() {
       const params = new URLSearchParams(window.location.search);
-      const salaParam = params.get('sala');
-      if (salaParam) {
-        document.getElementById('input-room-code').value = salaParam.toUpperCase().slice(0, 6);
+      const sala = params.get('sala');
+      if (sala) {
+        roomInput.value = sala.toUpperCase().slice(0, 6);
       }
+      initialsInput.value = randomTag();
     }
 
-    function updateColorPickerUI() {
-      const buttons = document.querySelectorAll('#color-picker button');
-      buttons.forEach((btn, idx) => {
-        if (idx === state.myColorIdx) {
-          btn.classList.add('border-white', 'scale-110', 'ring-2', 'ring-white/50');
-          btn.classList.remove('border-transparent', 'opacity-75');
-        } else {
-          btn.classList.remove('border-white', 'scale-110', 'ring-2', 'ring-white/50');
-          btn.classList.add('border-transparent', 'opacity-75');
-        }
-      });
-    }
+    randomInitBtn.addEventListener('click', () => {
+      initialsInput.value = randomTag();
+    });
 
-    function getPlayerName() {
-      const val = document.getElementById('input-name').value.trim();
-      return val || 'Jugador';
-    }
+    initialsInput.addEventListener('input', () => {
+      initialsInput.value = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    });
 
-    // --- GESTIÓN DE RED CON PEERJS ---
-    function cleanupNetwork() {
-      state.gameRunning = false;
-      if (state.peer) {
-        try { state.peer.destroy(); } catch (e) {}
-        state.peer = null;
-      }
-      state.connections.clear();
-      state.hostConn = null;
-      state.players = [];
-    }
-
-    function createOnlineRoom() {
-      cleanupNetwork();
-      state.isHost = true;
-      state.isLocalSolo = false;
-      state.myName = getPlayerName();
-      state.roomCode = generateRoomCode();
-      const statusEl = document.getElementById('connection-status');
-      statusEl.textContent = 'Creando sala P2P...';
-
-      const fullPeerId = PEER_PREFIX + state.roomCode;
-      const peer = new Peer(fullPeerId, { debug: 1 });
-      state.peer = peer;
-
-      peer.on('open', (id) => {
-        statusEl.textContent = '';
-        state.myId = id;
-        state.players = [{
-          id: state.myId,
-          name: state.myName,
-          colorIdx: state.myColorIdx,
-          team: 0,
-          isBot: false
-        }];
-
-        // Actualizar URL sin recargar
-        const newUrl = `${window.location.pathname}?sala=${state.roomCode}`;
-        window.history.replaceState({}, '', newUrl);
-
-        enterLobby();
-        showToast(`Sala ${state.roomCode} creada`);
-      });
-
-      peer.on('connection', (conn) => {
-        conn.on('open', () => {
-          state.connections.set(conn.peer, conn);
-        });
-
-        conn.on('data', (data) => {
-          handleHostMessage(conn, data);
-        });
-
-        conn.on('close', () => {
-          state.connections.delete(conn.peer);
-          const idx = state.players.findIndex(p => p.id === conn.peer);
-          if (idx !== -1) {
-            const leftName = state.players[idx].name;
-            state.players.splice(idx, 1);
-            rebalanceTeams();
-            broadcastLobbyState();
-            renderLobby();
-            showToast(`${leftName} salió de la sala`);
-          }
-        });
-      });
-
-      peer.on('error', (err) => {
-        console.error('PeerJS Host Error:', err);
-        if (err.type === 'unavailable-id') {
-          // Muy improbable, reintentar con otro código
-          createOnlineRoom();
-        } else {
-          statusEl.textContent = 'Error de conexión WebRTC. Revisa tu red o prueba modo local.';
-        }
-      });
-    }
-
-    function joinOnlineRoom(codeInput) {
-      const code = codeInput.trim().toUpperCase();
-      if (code.length !== 6) {
-        showToast('Ingresa un código válido de 6 caracteres');
-        return;
-      }
-
-      cleanupNetwork();
-      state.isHost = false;
-      state.isLocalSolo = false;
-      state.myName = getPlayerName();
-      state.roomCode = code;
-
-      const statusEl = document.getElementById('connection-status');
-      statusEl.textContent = `Conectando a sala ${code}...`;
-
-      const peer = new Peer({ debug: 1 });
-      state.peer = peer;
-
-      peer.on('open', (myId) => {
-        state.myId = myId;
-        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-        state.hostConn = conn;
-
-        const timeout = setTimeout(() => {
-          if (!conn.open) {
-            statusEl.textContent = 'No se encontró la sala o el anfitrión cerró la pestaña.';
-            cleanupNetwork();
-          }
-        }, 7000);
-
-        conn.on('open', () => {
-          clearTimeout(timeout);
-          statusEl.textContent = '';
-          conn.send({
-            type: 'JOIN_REQUEST',
-            name: state.myName,
-            colorIdx: state.myColorIdx
-          });
-        });
-
-        conn.on('data', (data) => {
-          handleGuestMessage(data);
-        });
-
-        conn.on('close', () => {
-          showToast('Se perdió la conexión con el anfitrión');
-          cleanupNetwork();
-          switchView('home');
-        });
-      });
-
-      peer.on('error', (err) => {
-        console.error('PeerJS Guest Error:', err);
-        statusEl.textContent = 'No se pudo conectar a la sala. Verifica el código.';
-      });
-    }
-
-    function startSoloPractice() {
-      cleanupNetwork();
-      state.isHost = true;
-      state.isLocalSolo = true;
-      state.myName = getPlayerName();
-      state.roomCode = 'LOCAL';
-      state.myId = 'local-player';
-
-      state.players = [
-        { id: state.myId, name: state.myName, colorIdx: state.myColorIdx, team: 0, isBot: false }
+    function getSpawnPoints(count) {
+      const spots = [
+        { x: 110, y: 110 },
+        { x: 610, y: 110 },
+        { x: 110, y: 430 },
+        { x: 610, y: 430 },
+        { x: 360, y: 80 },
+        { x: 360, y: 460 },
+        { x: 90, y: 270 },
+        { x: 630, y: 270 }
       ];
-      // Agregar 3 bots por defecto para probar de inmediato
-      for (let i = 0; i < 3; i++) {
-        addBotPlayer(true);
-      }
-      enterLobby();
+      return spots.slice(0, count);
     }
 
-    // --- MENSAJERÍA HOST <-> GUESTS ---
-    function handleHostMessage(conn, msg) {
-      if (!msg || typeof msg !== 'object') return;
+    function buildEntities() {
+      const mode = modeSelect.value;
+      const botLevel = botLevelSelect.value;
+      const botsCount = Math.min(MAX_PLAYERS - 1, parseInt(botsCountSelect.value, 10) || 0);
+      const localTag = sanitizeInitials(initialsInput.value);
+      initialsInput.value = localTag;
 
-      if (msg.type === 'JOIN_REQUEST') {
-        if (state.players.length >= 8) {
-          conn.send({ type: 'ROOM_FULL' });
-          setTimeout(() => conn.close(), 300);
-          return;
-        }
-        // Si hay bots y entra un humano, reemplazar un bot si está lleno
-        const usedColors = new Set(state.players.map(p => p.colorIdx));
-        let chosenColor = msg.colorIdx;
-        if (usedColors.has(chosenColor)) {
-          const free = PALETTE.find(c => !usedColors.has(c.id));
-          if (free) chosenColor = free.id;
-        }
-
-        state.players.push({
-          id: conn.peer,
-          name: (msg.name || 'Invitado').slice(0, 14),
-          colorIdx: chosenColor,
-          team: 0,
-          isBot: false
-        });
-        rebalanceTeams();
-        broadcastLobbyState();
-        renderLobby();
-        showToast(`${msg.name} se unió a la sala`);
-      } else if (msg.type === 'CHANGE_TEAM') {
-        const p = state.players.find(pl => pl.id === conn.peer);
-        if (p && state.mode === 'teams') {
-          p.team = p.team === 0 ? 1 : 0;
-          broadcastLobbyState();
-          renderLobby();
-        }
-      } else if (msg.type === 'SHOOT') {
-        if (state.gameRunning && state.countdown <= 0) {
-          fireCannonForPlayer(conn.peer, msg.targetAngle);
-        }
+      const roster = [{ id: localId, tag: localTag, isBot: false, botLevel: null }];
+      for (let i = 1; i <= botsCount; i++) {
+        roster.push({ id: `bot_${i}`, tag: `BOT${i}`, isBot: true, botLevel });
       }
-    }
 
-    function handleGuestMessage(msg) {
-      if (!msg || typeof msg !== 'object') return;
+      const spawns = getSpawnPoints(roster.length);
+      entities = roster.map((p, idx) => {
+        const team = mode === 'teams' ? (idx % 2 === 0 ? 'RED' : 'BLUE') : null;
+        const color = mode === 'teams'
+          ? (team === 'RED' ? '#ef4444' : '#3b82f6')
+          : PALETTE[idx % PALETTE.length];
 
-      if (msg.type === 'ROOM_FULL') {
-        showToast('La sala ya está llena (máx. 8 jugadores)');
-        cleanupNetwork();
-        switchView('home');
-      } else if (msg.type === 'LOBBY_STATE') {
-        state.mode = msg.mode;
-        state.players = msg.players;
-        if (state.screen !== 'lobby' && !msg.inGame) {
-          enterLobby();
-        } else if (state.screen === 'lobby') {
-          renderLobby();
-        }
-      } else if (msg.type === 'GAME_START') {
-        state.mode = msg.mode;
-        state.players = msg.players;
-        startMatchClientView();
-      } else if (msg.type === 'GAME_STATE') {
-        applyNetworkGameState(msg);
-      } else if (msg.type === 'GAME_OVER') {
-        state.gameRunning = false;
-        state.winnerInfo = msg.winnerInfo;
-        showGameOverOverlay();
-      } else if (msg.type === 'BACK_TO_LOBBY') {
-        state.gameRunning = false;
-        enterLobby();
-      }
-    }
-
-    function broadcastToGuests(payload) {
-      if (!state.isHost || state.isLocalSolo) return;
-      state.connections.forEach((conn) => {
-        if (conn.open) {
-          try { conn.send(payload); } catch (e) {}
-        }
+        return {
+          id: p.id,
+          tag: p.tag,
+          isBot: p.isBot,
+          botLevel: p.botLevel,
+          team,
+          color,
+          x: spawns[idx].x,
+          y: spawns[idx].y,
+          angle: Math.atan2(270 - spawns[idx].y, 360 - spawns[idx].x),
+          aimX: 360,
+          aimY: 270,
+          fireCooldown: 0.3,
+          cadenceMult: 1.0,
+          powerMult: 1,
+          shieldTimer: 0,
+          freezeTimer: 0,
+          slowTimer: 0,
+          chaosTimer: 0,
+          botThinkTimer: Math.random() * 0.25
+        };
       });
-    }
 
-    function broadcastLobbyState() {
-      broadcastToGuests({
-        type: 'LOBBY_STATE',
-        mode: state.mode,
-        players: state.players,
-        inGame: state.gameRunning
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      entities.forEach((ent) => {
+        paintRadius(ent.x, ent.y, 44, ent.id, 1);
       });
+
+      bullets = [];
+      bonuses = [];
+      particles = [];
+      bonusSpawnTimer = 2.5;
+      renderLobbyList();
+      renderHudScores();
     }
 
-    // --- LÓGICA DEL LOBBY ---
-    function rebalanceTeams() {
-      if (state.mode === 'teams') {
-        state.players.forEach((p, idx) => {
-          p.team = idx % 2; // 0 = Izquierda (Azul), 1 = Derecha (Rojo)
-        });
-      } else {
-        state.players.forEach((p, idx) => {
-          p.team = idx;
-        });
-      }
+    function renderLobbyList() {
+      if (!entities.length) return;
+      playerListEl.innerHTML = entities.map((e) => {
+        const role = e.isBot ? `Bot (${e.botLevel})` : (e.id === localId ? 'Tú' : 'Jugador');
+        const teamTag = e.team ? ` · ${e.team}` : '';
+        return `<div class="player-item">
+          <span><span class="dot" style="display:inline-block;background:${e.color};margin-right:6px;"></span><strong>${e.tag}</strong></span>
+          <span style="color:var(--muted);font-size:0.76rem;">${role}${teamTag}</span>
+        </div>`;
+      }).join('');
     }
 
-    function addBotPlayer(silent = false) {
-      if (state.players.length >= 8) {
-        if (!silent) showToast('Máximo 8 jugadores por sala');
-        return;
-      }
-      const usedColors = new Set(state.players.map(p => p.colorIdx));
-      const freeColor = PALETTE.find(c => !usedColors.has(c.id)) || PALETTE[state.players.length % PALETTE.length];
-      const botNum = state.players.filter(p => p.isBot).length + 1;
-      state.players.push({
-        id: 'bot-' + Math.random().toString(36).slice(2, 7),
-        name: `Bot ${botNum}`,
-        colorIdx: freeColor.id,
-        team: 0,
-        isBot: true
-      });
-      rebalanceTeams();
-      broadcastLobbyState();
-      renderLobby();
-    }
-
-    function removeBotPlayer() {
-      for (let i = state.players.length - 1; i >= 0; i--) {
-        if (state.players[i].isBot) {
-          state.players.splice(i, 1);
-          rebalanceTeams();
-          broadcastLobbyState();
-          renderLobby();
-          return;
-        }
-      }
-      showToast('No hay bots para quitar');
-    }
-
-    function enterLobby() {
-      switchView('lobby');
-      document.getElementById('lobby-code').textContent = state.roomCode;
-      document.getElementById('role-badge').textContent = state.isLocalSolo
-        ? 'PRÁCTICA LOCAL'
-        : (state.isHost ? 'ANFITRIÓN' : 'INVITADO');
-
-      document.getElementById('btn-copy-link').classList.toggle('hidden', state.isLocalSolo);
-      document.getElementById('host-bot-controls').classList.toggle('hidden', !state.isHost);
-      document.getElementById('host-start-area').classList.toggle('hidden', !state.isHost);
-      document.getElementById('guest-wait-area').classList.toggle('hidden', state.isHost);
-
-      renderLobby();
-    }
-
-    function renderLobby() {
-      document.getElementById('player-count').textContent = state.players.length;
-
-      // Botones de modo
-      const btnTeams = document.getElementById('mode-teams');
-      const btnFfa = document.getElementById('mode-ffa');
-      const modeDesc = document.getElementById('mode-desc');
-
-      if (state.mode === 'teams') {
-        btnTeams.className = 'btn-arcade py-2 px-2 rounded-xl text-xs font-bold border bg-sky-500 text-slate-950 border-sky-400';
-        btnFfa.className = 'btn-arcade py-2 px-2 rounded-xl text-xs font-bold border bg-slate-800 text-slate-300 border-slate-700';
-        modeDesc.textContent = 'Equipo Azul (Izquierda) vs Equipo Rojo (Derecha). ¡Disparen juntos a los bonus!';
-      } else {
-        btnFfa.className = 'btn-arcade py-2 px-2 rounded-xl text-xs font-bold border bg-amber-400 text-slate-950 border-amber-300';
-        btnTeams.className = 'btn-arcade py-2 px-2 rounded-xl text-xs font-bold border bg-slate-800 text-slate-300 border-slate-700';
-        modeDesc.textContent = 'Cada jugador defiende su sector y color. ¡El último o mayor territorio gana!';
-      }
-
-      // Renderizar tarjetas de jugadores
-      const list = document.getElementById('lobby-players-list');
-      list.innerHTML = '';
-
-      state.players.forEach((p) => {
-        const displayColor = state.mode === 'teams'
-          ? (p.team === 0 ? PALETTE[0] : PALETTE[1])
-          : PALETTE[p.colorIdx];
-
-        const card = document.createElement('div');
-        card.className = 'flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-950 border border-slate-800';
-
-        const left = document.createElement('div');
-        left.className = 'flex items-center gap-2.5';
-
-        const dot = document.createElement('span');
-        dot.className = 'w-4 h-4 rounded-full shrink-0 shadow';
-        dot.style.backgroundColor = displayColor.hex;
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'font-semibold text-sm text-white truncate max-w-[140px]';
-        nameSpan.textContent = p.name + (p.id === state.myId ? ' (Tú)' : '');
-
-        left.appendChild(dot);
-        left.appendChild(nameSpan);
-
-        const right = document.createElement('div');
-        right.className = 'flex items-center gap-1.5';
-
-        if (p.isBot) {
-          const botTag = document.createElement('span');
-          botTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-400';
-          botTag.textContent = 'BOT';
-          right.appendChild(botTag);
-        }
-
-        if (state.mode === 'teams') {
-          const teamBtn = document.createElement('button');
-          const isBlue = p.team === 0;
-          teamBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-            isBlue ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-          }`;
-          teamBtn.textContent = isBlue ? 'Equipo Azul' : 'Equipo Rojo';
-
-          if (state.isHost || p.id === state.myId) {
-            teamBtn.title = 'Clic para cambiar de equipo';
-            teamBtn.addEventListener('click', () => {
-              if (state.isHost) {
-                p.team = p.team === 0 ? 1 : 0;
-                broadcastLobbyState();
-                renderLobby();
-              } else if (state.hostConn && state.hostConn.open) {
-                state.hostConn.send({ type: 'CHANGE_TEAM' });
-              }
-            });
-          }
-          right.appendChild(teamBtn);
-        }
-
-        card.appendChild(left);
-        card.appendChild(right);
-        list.appendChild(card);
-      });
-    }
-
-    // --- MOTOR DE LA PARTIDA (SIMULACIÓN EN HOST + RENDERIZADO EN TODOS) ---
-    function initMatchHost() {
-      if (state.players.length < 2) {
-        addBotPlayer(true); // Asegurar al menos 2 participantes
-      }
-
-      // Si en modo equipos todos quedaron en un mismo equipo, balancear
-      if (state.mode === 'teams') {
-        const team0 = state.players.filter(p => p.team === 0).length;
-        const team1 = state.players.filter(p => p.team === 1).length;
-        if (team0 === 0 || team1 === 0) {
-          rebalanceTeams();
-        }
-      }
-
-      // Inicializar tablero de colores (GRID_SIZE x GRID_SIZE)
-      const totalCells = GRID_SIZE * GRID_SIZE;
-      state.grid = new Uint8Array(totalCells);
-      state.cannons = [];
-      state.bullets = [];
-      state.bonuses = [];
-      state.particles = [];
-      state.timeLeft = MATCH_DURATION;
-      state.countdown = 3;
-      state.winnerInfo = null;
-      state.gameRunning = true;
-
-      if (state.mode === 'teams') {
-        // Mitad izquierda (colorIdx 0 = Azul), Mitad derecha (colorIdx 1 = Rojo)
-        for (let r = 0; r < GRID_SIZE; r++) {
-          for (let c = 0; c < GRID_SIZE; c++) {
-            state.grid[r * GRID_SIZE + c] = c < GRID_SIZE / 2 ? 0 : 1;
+    function computeTerritoryCounts() {
+      const counts = {};
+      let totalPainted = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const owner = grid[r][c];
+          if (owner) {
+            counts[owner] = (counts[owner] || 0) + 1;
+            totalPainted++;
           }
         }
-
-        const leftPlayers = state.players.filter(p => p.team === 0);
-        const rightPlayers = state.players.filter(p => p.team === 1);
-
-        leftPlayers.forEach((p, idx) => {
-          const yNorm = (idx + 1) / (leftPlayers.length + 1);
-          state.cannons.push(createCannonObj(p, 0.06, yNorm, 0, 0));
-        });
-
-        rightPlayers.forEach((p, idx) => {
-          const yNorm = (idx + 1) / (rightPlayers.length + 1);
-          state.cannons.push(createCannonObj(p, 0.94, yNorm, Math.PI, 1));
-        });
-      } else {
-        // Todos contra todos: dividir tablero en sectores angulares desde el centro (0.5, 0.5)
-        const count = state.players.length;
-        for (let r = 0; r < GRID_SIZE; r++) {
-          for (let c = 0; c < GRID_SIZE; c++) {
-            const nx = (c + 0.5) / GRID_SIZE - 0.5;
-            const ny = (r + 0.5) / GRID_SIZE - 0.5;
-            let ang = Math.atan2(ny, nx); // -PI a PI
-            if (ang < 0) ang += Math.PI * 2;
-            const sector = Math.floor((ang / (Math.PI * 2)) * count) % count;
-            state.grid[r * GRID_SIZE + c] = state.players[sector].colorIdx;
-          }
-        }
-
-        // Posicionar cañones en el perímetro de cada sector apuntando al centro
-        state.players.forEach((p, idx) => {
-          const midAngle = ((idx + 0.5) / count) * Math.PI * 2;
-          // Proyectar hacia el borde del cuadrado [0.07 .. 0.93]
-          const cos = Math.cos(midAngle);
-          const sin = Math.sin(midAngle);
-          const maxComp = Math.max(Math.abs(cos), Math.abs(sin));
-          const xNorm = 0.5 + (cos / maxComp) * 0.43;
-          const yNorm = 0.5 + (sin / maxComp) * 0.43;
-          const inwardAngle = Math.atan2(0.5 - yNorm, 0.5 - xNorm);
-          state.cannons.push(createCannonObj(p, xNorm, yNorm, inwardAngle, p.colorIdx));
-        });
       }
-
-      // Generar primer bonus central
-      spawnCenterBonus();
-
-      broadcastToGuests({
-        type: 'GAME_START',
-        mode: state.mode,
-        players: state.players
-      });
-
-      startMatchClientView();
+      return { counts, totalPainted };
     }
 
-    function createCannonObj(player, x, y, baseAngle, colorIdx) {
-      return {
-        playerId: player.id,
-        name: player.name,
-        isBot: player.isBot,
-        team: player.team,
-        colorIdx: colorIdx,
-        x: x, // Normalizado 0..1
-        y: y, // Normalizado 0..1
-        baseAngle: baseAngle,
-        angle: baseAngle,
-        oscPhase: Math.random() * Math.PI * 2,
-        oscDir: Math.random() < 0.5 ? 1 : -1,
-        cooldown: 0,
-        maxCooldown: 0.55,
-        rapidTimer: 0,
-        botThinkTimer: 0.4 + Math.random() * 0.6
-      };
+    function renderHudScores() {
+      const { counts } = computeTerritoryCounts();
+      const totalCells = ROWS * COLS;
+      hudScoresEl.innerHTML = entities.map((e) => {
+        const pct = Math.round(((counts[e.id] || 0) / totalCells) * 100);
+        return `<div class="score-chip">
+          <span class="dot" style="background:${e.color};"></span>
+          <span>${e.tag}</span>
+          <span>${pct}%</span>
+        </div>`;
+      }).join('');
     }
 
-    function spawnCenterBonus() {
-      if (state.bonuses.length >= 2) return;
-      const types = ['MULTI', 'MULTI', 'BOMB', 'RAPID'];
-      const bType = types[Math.floor(Math.random() * types.length)];
-      // Zona central de la arena
-      const bx = 0.36 + Math.random() * 0.28;
-      const by = 0.22 + Math.random() * 0.56;
+    function paintRadius(cx, cy, radius, ownerId, power) {
+      const rMin = Math.max(0, Math.floor((cy - radius) / CELL_H));
+      const rMax = Math.min(ROWS - 1, Math.floor((cy + radius) / CELL_H));
+      const cMin = Math.max(0, Math.floor((cx - radius) / CELL_W));
+      const cMax = Math.min(COLS - 1, Math.floor((cx + radius) / CELL_W));
 
-      state.bonuses.push({
-        id: Math.random().toString(36).slice(2, 8),
-        type: bType, // 'MULTI' (multiplicador balas), 'BOMB' (explosión área), 'RAPID' (ráfaga)
-        x: bx,
-        y: by,
-        radius: 0.048,
-        multiplier: 2, // Empieza en x2; cada disparo lo sube: x2 -> x4 -> x8 -> x16
-        hits: 0,
-        maxHits: 4, // Al 4to impacto o al expirar tiempo se activa para quien dio el último golpe
-        lastHitterId: null,
-        life: 11.0 // Segundos en pantalla
-      });
-    }
-
-    function fireCannonForPlayer(playerId, customAngle = null) {
-      const cannon = state.cannons.find(c => c.playerId === playerId);
-      if (!cannon || cannon.cooldown > 0) return;
-
-      if (typeof customAngle === 'number' && !isNaN(customAngle)) {
-        cannon.angle = customAngle;
-      }
-
-      const cd = cannon.rapidTimer > 0 ? 0.22 : cannon.maxCooldown;
-      cannon.cooldown = cd;
-
-      spawnBullet(cannon, cannon.angle, 8);
-      if (playerId === state.myId) sfx.shoot();
-    }
-
-    function spawnBullet(cannon, angle, power = 8, speed = 0.72) {
-      const muzzleDist = 0.038;
-      state.bullets.push({
-        ownerId: cannon.playerId,
-        colorIdx: cannon.colorIdx,
-        x: cannon.x + Math.cos(angle) * muzzleDist,
-        y: cannon.y + Math.sin(angle) * muzzleDist,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        power: power, // Cuántas celdas enemigas puede pintar antes de agotarse
-        radius: power > 10 ? 0.018 : 0.013,
-        bounces: 4
-      });
-    }
-
-    function triggerBonusReward(bonus, cannon) {
-      sfx.bonusClaim();
-      const mult = bonus.multiplier; // 2, 4, 8 o 16
-      spawnParticles(bonus.x, bonus.y, PALETTE[cannon.colorIdx].hex, 24);
-
-      if (bonus.type === 'MULTI') {
-        // Lanza un abanico de balas proporcional al multiplicador acumulado
-        const count = Math.min(18, mult + 2);
-        const spread = Math.min(Math.PI * 0.85, 0.14 * count);
-        for (let i = 0; i < count; i++) {
-          const offset = count === 1 ? 0 : -spread / 2 + (spread / (count - 1)) * i;
-          spawnBullet(cannon, cannon.angle + offset, 9, 0.78);
-        }
-      } else if (bonus.type === 'BOMB') {
-        // Pinta un gran círculo alrededor del bonus con radio según multiplicador
-        const radCells = Math.min(10, 4 + Math.floor(mult / 2));
-        const cx = Math.floor(bonus.x * GRID_SIZE);
-        const cy = Math.floor(bonus.y * GRID_SIZE);
-        for (let r = -radCells; r <= radCells; r++) {
-          for (let c = -radCells; c <= radCells; c++) {
-            if (r * r + c * c <= radCells * radCells) {
-              const gx = cx + c;
-              const gy = cy + r;
-              if (gx >= 0 && gx < GRID_SIZE && gy >= 0 && gy < GRID_SIZE) {
-                state.grid[gy * GRID_SIZE + gx] = cannon.colorIdx;
-              }
+      for (let r = rMin; r <= rMax; r++) {
+        for (let c = cMin; c <= cMax; c++) {
+          const cellX = (c + 0.5) * CELL_W;
+          const cellY = (r + 0.5) * CELL_H;
+          const dist = Math.hypot(cellX - cx, cellY - cy);
+          if (dist <= radius) {
+            const current = grid[r][c];
+            if (!current || current === ownerId || power >= 2) {
+              grid[r][c] = ownerId;
             }
           }
         }
-      } else if (bonus.type === 'RAPID') {
-        // Disparo ultrarrápido temporal + ráfaga inmediata
-        cannon.rapidTimer = 3.5 + mult * 0.3;
-        for (let i = -2; i <= 2; i++) {
-          spawnBullet(cannon, cannon.angle + i * 0.12, 8, 0.82);
-        }
       }
     }
 
-    function spawnParticles(nx, ny, colorHex, count = 10) {
+    function hasClearPathToBonus(ent, bonus) {
+      const steps = 16;
+      let enemyBlocks = 0;
+      for (let i = 1; i < steps; i++) {
+        const px = ent.x + ((bonus.x - ent.x) * i) / steps;
+        const py = ent.y + ((bonus.y - ent.y) * i) / steps;
+        const col = Math.min(COLS - 1, Math.max(0, Math.floor(px / CELL_W)));
+        const row = Math.min(ROWS - 1, Math.max(0, Math.floor(py / CELL_H)));
+        const cellOwner = grid[row][col];
+        if (cellOwner && cellOwner !== ent.id) {
+          enemyBlocks++;
+        }
+      }
+      return enemyBlocks <= 3;
+    }
+
+    function getEnemyPressureOnBase(ent) {
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(ent.x / CELL_W)));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(ent.y / CELL_H)));
+      let enemyCells = 0;
+      let checked = 0;
+      for (let r = Math.max(0, row - 3); r <= Math.min(ROWS - 1, row + 3); r++) {
+        for (let c = Math.max(0, col - 3); c <= Math.min(COLS - 1, col + 3); c++) {
+          checked++;
+          const owner = grid[r][c];
+          if (owner && owner !== ent.id) {
+            const other = entities.find((x) => x.id === owner);
+            if (!ent.team || !other || other.team !== ent.team) {
+              enemyCells++;
+            }
+          }
+        }
+      }
+      return checked ? enemyCells / checked : 0;
+    }
+
+    function updateCadence(ent) {
+      let baseCadence = 1.0;
+      if (ent.freezeTimer > 0) {
+        ent.cadenceMult = 0.0;
+        return;
+      }
+      if (ent.slowTimer > 0) {
+        baseCadence *= 0.55;
+      }
+      if (ent.shieldTimer <= 0) {
+        const pressure = getEnemyPressureOnBase(ent);
+        if (pressure > 0.25) {
+          baseCadence *= Math.max(0.45, 1 - (pressure - 0.2) * 1.1);
+        }
+      }
+      ent.cadenceMult = Number(Math.max(0.35, Math.min(2.6, baseCadence * ent.powerMult)).toFixed(2));
+    }
+
+    function spawnBonus() {
+      if (bonuses.length >= MAX_BONUSES) return;
+
+      const roll = Math.random();
+      let spec;
+      if (roll < 0.42) {
+        const base = POSITIVE_BONUS_TYPES[Math.floor(Math.random() * POSITIVE_BONUS_TYPES.length)];
+        spec = { ...base, category: 'positive', invertRing: false };
+      } else if (roll < 0.75) {
+        const base = NEGATIVE_BONUS_TYPES[Math.floor(Math.random() * NEGATIVE_BONUS_TYPES.length)];
+        spec = { ...base, category: 'negative', invertRing: true };
+      } else {
+        spec = {
+          kind: 'surprise',
+          category: 'surprise',
+          invertRing: false,
+          code: 'dice',
+          label: 'SORPRESA',
+          icon: '🎲',
+          color: '#38bdf8'
+        };
+      }
+
+      const x = 220 + Math.random() * 280;
+      const y = 140 + Math.random() * 260;
+
+      const hitsByEntity = {};
+      entities.forEach((e) => { hitsByEntity[e.id] = 0; });
+
+      bonuses.push({
+        id: 'b_' + Math.random().toString(36).slice(2, 7),
+        ...spec,
+        x,
+        y,
+        radius: 22,
+        progress: 0,
+        targetProgress: 100,
+        hitsByEntity,
+        ttl: 18
+      });
+    }
+
+    function applyEffectToEntity(target, effectCode, sourceLabel) {
+      if (!target) return;
+      if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos') {
+        if (target.shieldTimer > 0) {
+          showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} con escudo`);
+          return;
+        }
+      }
+
+      if (effectCode === 'x2') {
+        target.powerMult = Math.min(4, Math.max(target.powerMult, 2));
+        showToast(`⚡ ${target.tag} obtuvo POTENCIA x2`);
+      } else if (effectCode === 'x4') {
+        target.powerMult = 4;
+        showToast(`🔥 ${target.tag} obtuvo POTENCIA x4`);
+      } else if (effectCode === 'burst') {
+        for (let i = -1; i <= 1; i++) {
+          shootBullet(target, target.angle + i * 0.14);
+        }
+        showToast(`💥 ${target.tag} disparó RÁFAGA +3`);
+      } else if (effectCode === 'bomb') {
+        paintRadius(target.x, target.y, 78, target.id, 3);
+        spawnBurst(target.x, target.y, target.color, 22);
+        showToast(`💣 ${target.tag} detonó BOMBA DE ÁREA`);
+      } else if (effectCode === 'shield') {
+        target.shieldTimer = 7.0;
+        showToast(`🛡️ ${target.tag} activó ESCUDO`);
+      } else if (effectCode === 'freeze') {
+        target.freezeTimer = 3.2;
+        showToast(`❄️ ${target.tag} CONGELADO (${sourceLabel})`);
+      } else if (effectCode === 'slow') {
+        target.slowTimer = 5.0;
+        showToast(`🐌 ${target.tag} RALENTIZADO (${sourceLabel})`);
+      } else if (effectCode === 'chaos') {
+        target.chaosTimer = 4.5;
+        showToast(`😵‍💫 ${target.tag} entró en CAOS (${sourceLabel})`);
+      }
+    }
+
+    function resolveBonus(bonus) {
+      const idx = bonuses.findIndex((b) => b.id === bonus.id);
+      if (idx !== -1) bonuses.splice(idx, 1);
+
+      const entries = Object.entries(bonus.hitsByEntity);
+      if (!entries.length) return;
+
+      if (bonus.category === 'positive') {
+        entries.sort((a, b) => b[1] - a[1]);
+        const winner = entities.find((e) => e.id === entries[0][0]);
+        applyEffectToEntity(winner, bonus.code, bonus.label);
+      } else if (bonus.category === 'negative') {
+        entries.sort((a, b) => a[1] - b[1]);
+        const leastActive = entities.find((e) => e.id === entries[0][0]);
+        applyEffectToEntity(leastActive, bonus.code, 'PAPA CALIENTE');
+      } else {
+        entries.sort((a, b) => b[1] - a[1]);
+        const contender = entities.find((e) => e.id === entries[0][0]);
+        const goodPool = ['x2', 'x4', 'burst', 'bomb', 'shield'];
+        const badPool = ['freeze', 'slow', 'chaos'];
+        const isGood = Math.random() < 0.5;
+        const pool = isGood ? goodPool : badPool;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        showToast(`🎲 DADO de ${contender ? contender.tag : '???'} → ${isGood ? 'SUERTE' : 'TRAMPA'}`);
+        applyEffectToEntity(contender, picked, 'DADO 🎲');
+      }
+    }
+
+    function shootBullet(ent, angleOverride) {
+      const ang = angleOverride !== undefined ? angleOverride : ent.angle;
+      const speed = 340;
+      bullets.push({
+        ownerId: ent.id,
+        color: ent.color,
+        x: ent.x + Math.cos(ang) * 24,
+        y: ent.y + Math.sin(ang) * 24,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        power: ent.powerMult,
+        life: 2.2
+      });
+    }
+
+    function spawnBurst(x, y, color, count = 10) {
       for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 0.08 + Math.random() * 0.25;
-        state.particles.push({
-          x: nx,
-          y: ny,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 0.35 + Math.random() * 0.25,
-          maxLife: 0.6,
-          color: colorHex,
-          size: 2.5 + Math.random() * 3
+        const a = Math.random() * Math.PI * 2;
+        const sp = 40 + Math.random() * 110;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          color,
+          life: 0.45 + Math.random() * 0.25
         });
       }
     }
 
-    // --- BUCLE PRINCIPAL DE SIMULACIÓN (SOLO HOST) ---
-    let lastFrameTime = 0;
-    let netSyncAccumulator = 0;
-    let bonusSpawnTimer = 3.0;
-    let countdownAccumulator = 0;
+    function updateBot(bot, dt) {
+      bot.botThinkTimer -= dt;
+      if (bot.botThinkTimer > 0) return;
 
-    function hostSimulationStep(dt) {
-      if (!state.gameRunning) return;
+      const cfg = {
+        novice: { interval: 0.45, jitter: 0.35, bonusBias: 0.35 },
+        tactical: { interval: 0.22, jitter: 0.14, bonusBias: 0.75 },
+        nightmare: { interval: 0.11, jitter: 0.04, bonusBias: 0.98 }
+      }[bot.botLevel || 'tactical'];
 
-      // 1. Cuenta regresiva inicial 3..2..1
-      if (state.countdown > 0) {
-        countdownAccumulator += dt;
-        if (countdownAccumulator >= 1.0) {
-          countdownAccumulator -= 1.0;
-          state.countdown--;
-          updateCountdownUI();
+      bot.botThinkTimer = cfg.interval;
+
+      let targetX = 360 + Math.sin(performance.now() * 0.001 + bot.x) * 140;
+      let targetY = 270 + Math.cos(performance.now() * 0.0012 + bot.y) * 100;
+
+      if (bonuses.length && Math.random() < cfg.bonusBias) {
+        const chosen = bonuses[0];
+        if (hasClearPathToBonus(bot, chosen) || bot.botLevel === 'nightmare') {
+          targetX = chosen.x;
+          targetY = chosen.y;
         }
+      }
+
+      bot.aimX = targetX + (Math.random() - 0.5) * 60 * cfg.jitter;
+      bot.aimY = targetY + (Math.random() - 0.5) * 60 * cfg.jitter;
+    }
+
+    function updateGame(dt) {
+      if (!matchRunning) return;
+
+      matchTimeLeft = Math.max(0, matchTimeLeft - dt);
+      const mins = Math.floor(matchTimeLeft / 60);
+      const secs = Math.floor(matchTimeLeft % 60);
+      timerText.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+      if (matchTimeLeft <= 0) {
+        matchRunning = false;
+        const { counts } = computeTerritoryCounts();
+        let bestEnt = entities[0];
+        entities.forEach((e) => {
+          if ((counts[e.id] || 0) > (counts[bestEnt.id] || 0)) bestEnt = e;
+        });
+        showToast(`🏆 Ganó ${bestEnt ? bestEnt.tag : 'la partida'}`);
+        lobbyOverlay.classList.remove('hidden');
         return;
       }
 
-      // 2. Temporizador de partida
-      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      bonusSpawnTimer -= dt;
+      if (bonusSpawnTimer <= 0 && bonuses.length < MAX_BONUSES) {
+        spawnBonus();
+        bonusSpawnTimer = 6.5;
+      }
 
-      // 3. Actualizar cañones (oscilación automática + cooldowns + IA Bots)
-      const oscAmplitude = state.mode === 'teams' ? Math.PI * 0.42 : Math.PI * 0.38;
-      state.cannons.forEach((c) => {
-        if (c.cooldown > 0) c.cooldown = Math.max(0, c.cooldown - dt);
-        if (c.rapidTimer > 0) c.rapidTimer = Math.max(0, c.rapidTimer - dt);
+      entities.forEach((ent) => {
+        if (ent.shieldTimer > 0) ent.shieldTimer = Math.max(0, ent.shieldTimer - dt);
+        if (ent.freezeTimer > 0) ent.freezeTimer = Math.max(0, ent.freezeTimer - dt);
+        if (ent.slowTimer > 0) ent.slowTimer = Math.max(0, ent.slowTimer - dt);
+        if (ent.chaosTimer > 0) ent.chaosTimer = Math.max(0, ent.chaosTimer - dt);
 
-        // Movimiento pendular suave
-        c.oscPhase += dt * 2.1;
-        c.angle = c.baseAngle + Math.sin(c.oscPhase) * oscAmplitude;
+        updateCadence(ent);
 
-        // Lógica de Bots
-        if (c.isBot && c.cooldown <= 0) {
-          c.botThinkTimer -= dt;
-          if (c.botThinkTimer <= 0) {
-            c.botThinkTimer = 0.35 + Math.random() * 0.65;
-            // Si hay un bonus activo, el bot intenta apuntar hacia él con algo de imprecisión
-            if (state.bonuses.length > 0 && Math.random() < 0.65) {
-              const targetBonus = state.bonuses[0];
-              const aim = Math.atan2(targetBonus.y - c.y, targetBonus.x - c.x) + (Math.random() - 0.5) * 0.18;
-              fireCannonForPlayer(c.playerId, aim);
-            } else {
-              fireCannonForPlayer(c.playerId, null);
-            }
+        if (ent.isBot) {
+          updateBot(ent, dt);
+        }
+
+        if (ent.freezeTimer <= 0) {
+          let desiredAngle = Math.atan2(ent.aimY - ent.y, ent.aimX - ent.x);
+          if (ent.chaosTimer > 0) {
+            desiredAngle += Math.PI * 0.65 * Math.sin(performance.now() * 0.012);
+          }
+          let diff = desiredAngle - ent.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          ent.angle += diff * Math.min(1, dt * 8);
+
+          ent.fireCooldown -= dt * Math.max(0.25, ent.cadenceMult);
+          if (ent.fireCooldown <= 0) {
+            shootBullet(ent);
+            ent.fireCooldown = 0.42;
           }
         }
       });
 
-      // 4. Aparición de Bonus centrales
-      bonusSpawnTimer -= dt;
-      if (bonusSpawnTimer <= 0) {
-        spawnCenterBonus();
-        bonusSpawnTimer = 6.5 + Math.random() * 3.0;
-      }
-
-      // 5. Actualizar Bonus y verificar expiración
-      for (let i = state.bonuses.length - 1; i >= 0; i--) {
-        const b = state.bonuses[i];
-        b.life -= dt;
-        if (b.life <= 0) {
-          // Si alguien le disparó antes de que expirara, se lleva el bonus acumulado
-          if (b.lastHitterId) {
-            const hitterCannon = state.cannons.find(c => c.playerId === b.lastHitterId);
-            if (hitterCannon) triggerBonusReward(b, hitterCannon);
-          }
-          state.bonuses.splice(i, 1);
-        }
-      }
-
-      // 6. Actualizar Balas, Rebotes, Captura de Celdas y Colisión con Bonus
-      for (let i = state.bullets.length - 1; i >= 0; i--) {
-        const b = state.bullets[i];
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+        b.life -= dt;
 
-        // Rebote en bordes de la arena
-        if (b.x <= 0.01) { b.x = 0.01; b.vx = Math.abs(b.vx); b.bounces--; }
-        if (b.x >= 0.99) { b.x = 0.99; b.vx = -Math.abs(b.vx); b.bounces--; }
-        if (b.y <= 0.01) { b.y = 0.01; b.vy = Math.abs(b.vy); b.bounces--; }
-        if (b.y >= 0.99) { b.y = 0.99; b.vy = -Math.abs(b.vy); b.bounces--; }
-
-        if (b.bounces < 0) {
-          state.bullets.splice(i, 1);
+        if (b.x < 0 || b.x > 720 || b.y < 0 || b.y > 540 || b.life <= 0) {
+          bullets.splice(i, 1);
           continue;
         }
 
-        // Revisar colisión con Bonus
-        let hitBonus = false;
-        for (let j = state.bonuses.length - 1; j >= 0; j--) {
-          const bon = state.bonuses[j];
-          const dx = b.x - bon.x;
-          const dy = b.y - bon.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= b.radius + bon.radius) {
-            hitBonus = true;
-            bon.hits++;
-            bon.multiplier = Math.min(16, bon.multiplier * 2);
-            bon.lastHitterId = b.ownerId;
-            bon.life = Math.max(bon.life, 4.0); // Dar un poco más de tiempo para pelearlo
+        const col = Math.min(COLS - 1, Math.max(0, Math.floor(b.x / CELL_W)));
+        const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
+        const cellOwner = grid[row][col];
 
-            const shooterCannon = state.cannons.find(c => c.playerId === b.ownerId);
-            if (shooterCannon) {
-              spawnParticles(bon.x, bon.y, PALETTE[shooterCannon.colorIdx].hex, 12);
+        if (cellOwner && cellOwner !== b.ownerId) {
+          const ownerEnt = entities.find((e) => e.id === cellOwner);
+          const shooterEnt = entities.find((e) => e.id === b.ownerId);
+          const sameTeam = shooterEnt && ownerEnt && shooterEnt.team && shooterEnt.team === ownerEnt.team;
+
+          if (!sameTeam) {
+            if (ownerEnt && ownerEnt.shieldTimer > 0) {
+              spawnBurst(b.x, b.y, '#60a5fa', 5);
+              bullets.splice(i, 1);
+              continue;
             }
-            if (b.ownerId === state.myId) sfx.bonusHit(bon.hits);
+            grid[row][col] = b.ownerId;
+            if (b.power >= 2) {
+              paintRadius(b.x, b.y, b.power >= 4 ? 26 : 16, b.ownerId, b.power);
+            }
+            spawnBurst(b.x, b.y, b.color, 4);
+            bullets.splice(i, 1);
+            continue;
+          }
+        } else if (!cellOwner) {
+          grid[row][col] = b.ownerId;
+        }
 
-            // Al llegar al máximo de impactos (x16 / 4 golpes), detona a favor de quien dio el golpe decisivo
-            if (bon.hits >= bon.maxHits) {
-              if (shooterCannon) triggerBonusReward(bon, shooterCannon);
-              state.bonuses.splice(j, 1);
+        let hitBonus = false;
+        for (let j = bonuses.length - 1; j >= 0; j--) {
+          const bn = bonuses[j];
+          const dist = Math.hypot(b.x - bn.x, b.y - bn.y);
+          if (dist <= bn.radius + 6) {
+            bn.hitsByEntity[b.ownerId] = (bn.hitsByEntity[b.ownerId] || 0) + 12 * b.power;
+            bn.progress += 14 * b.power;
+            spawnBurst(b.x, b.y, bn.color, 7);
+            bullets.splice(i, 1);
+            hitBonus = true;
+            if (bn.progress >= bn.targetProgress) {
+              resolveBonus(bn);
             }
             break;
           }
         }
+        if (hitBonus) continue;
+      }
 
-        if (hitBonus) {
-          state.bullets.splice(i, 1);
-          continue;
+      for (let i = bonuses.length - 1; i >= 0; i--) {
+        bonuses[i].ttl -= dt;
+        if (bonuses[i].ttl <= 0) {
+          resolveBonus(bonuses[i]);
         }
+      }
 
-        // Captura de celda en el tablero
-        const gx = Math.floor(b.x * GRID_SIZE);
-        const gy = Math.floor(b.y * GRID_SIZE);
-        if (gx >= 0 && gx < GRID_SIZE && gy >= 0 && gy < GRID_SIZE) {
-          const cellIdx = gy * GRID_SIZE + gx;
-          if (state.grid[cellIdx] !== b.colorIdx) {
-            state.grid[cellIdx] = b.colorIdx;
-            b.power--;
-            if (b.ownerId === state.myId) sfx.capture();
-            spawnParticles(b.x, b.y, PALETTE[b.colorIdx].hex, 4);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
 
-            if (b.power <= 0) {
-              state.bullets.splice(i, 1);
-              continue;
+      renderHudScores();
+    }
+
+    function drawBonusRing(bn) {
+      const outerR = bn.radius + 7;
+      ctx.beginPath();
+      ctx.arc(bn.x, bn.y, outerR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      const entries = Object.entries(bn.hitsByEntity).filter(([, v]) => v > 0);
+      const totalHits = entries.reduce((acc, [, v]) => acc + v, 0);
+
+      if (totalHits > 0) {
+        let startAngle = -Math.PI / 2;
+        const fillRatio = Math.min(1, bn.progress / bn.targetProgress);
+        const maxSweep = Math.PI * 2 * Math.max(0.25, fillRatio);
+
+        entries.forEach(([eid, val]) => {
+          const ent = entities.find((e) => e.id === eid);
+          if (!ent) return;
+          const weight = bn.invertRing ? Math.max(0.1, totalHits - val + 1) : val;
+          const weightSum = bn.invertRing
+            ? entries.reduce((s, [, v]) => s + Math.max(0.1, totalHits - v + 1), 0)
+            : totalHits;
+          const sweep = (weight / weightSum) * maxSweep;
+          ctx.beginPath();
+          ctx.arc(bn.x, bn.y, outerR, startAngle, startAngle + sweep);
+          ctx.strokeStyle = ent.color;
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+          startAngle += sweep;
+        });
+      }
+
+      ctx.beginPath();
+      ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
+      if (bn.category === 'surprise') {
+        const hue = (performance.now() * 0.15) % 360;
+        ctx.fillStyle = `hsl(${hue}, 85%, 24%)`;
+        ctx.strokeStyle = `hsl(${hue}, 95%, 65%)`;
+      } else if (bn.category === 'negative') {
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.85)';
+        ctx.strokeStyle = '#ef4444';
+      } else {
+        ctx.fillStyle = 'rgba(20, 45, 35, 0.85)';
+        ctx.strokeStyle = bn.color;
+      }
+      ctx.lineWidth = 2.5;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bn.icon, bn.x, bn.y);
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, 720, 540);
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const owner = grid[r][c];
+          if (owner) {
+            const ent = entities.find((e) => e.id === owner);
+            if (ent) {
+              ctx.fillStyle = ent.color + '44';
+              ctx.fillRect(c * CELL_W, r * CELL_H, CELL_W + 0.4, CELL_H + 0.4);
             }
           }
         }
       }
 
-      // 7. Evaluar porcentajes y condiciones de victoria
-      const stats = computeTerritoryStats();
-      if (state.timeLeft <= 0 || (stats.length > 0 && stats[0].percent >= WIN_PERCENTAGE)) {
-        endMatchHost(stats);
-      }
-    }
-
-    function computeTerritoryStats() {
-      const counts = new Map();
-      const total = GRID_SIZE * GRID_SIZE;
-      for (let i = 0; i < total; i++) {
-        const cIdx = state.grid[i];
-        counts.set(cIdx, (counts.get(cIdx) || 0) + 1);
-      }
-
-      if (state.mode === 'teams') {
-        const bluePct = Math.round(((counts.get(0) || 0) / total) * 100);
-        const redPct = 100 - bluePct;
-        return [
-          { label: 'Equipo Azul', colorIdx: 0, percent: bluePct },
-          { label: 'Equipo Rojo', colorIdx: 1, percent: redPct }
-        ].sort((a, b) => b.percent - a.percent);
-      } else {
-        return state.players.map((p) => {
-          const cnt = counts.get(p.colorIdx) || 0;
-          return {
-            label: p.name,
-            colorIdx: p.colorIdx,
-            percent: Math.round((cnt / total) * 100)
-          };
-        }).sort((a, b) => b.percent - a.percent);
-      }
-    }
-
-    function endMatchHost(stats) {
-      state.gameRunning = false;
-      const top = stats[0];
-      state.winnerInfo = {
-        winnerName: top ? top.label : 'Empate',
-        winnerColorIdx: top ? top.colorIdx : 0,
-        standings: stats
-      };
-      broadcastToGuests({
-        type: 'GAME_OVER',
-        winnerInfo: state.winnerInfo
-      });
-      showGameOverOverlay();
-    }
-
-    // --- SINCRONIZACIÓN DE ESTADO HACIA INVITADOS ---
-    function sendNetworkSnapshot() {
-      if (!state.isHost || state.isLocalSolo || state.connections.size === 0) return;
-
-      // Compactar datos para mínimo ancho de banda
-      const compactCannons = state.cannons.map(c => ({
-        playerId: c.playerId,
-        name: c.name,
-        colorIdx: c.colorIdx,
-        x: Math.round(c.x * 1000) / 1000,
-        y: Math.round(c.y * 1000) / 1000,
-        angle: Math.round(c.angle * 100) / 100,
-        cdRatio: c.maxCooldown > 0 ? Math.round((c.cooldown / c.maxCooldown) * 100) / 100 : 0,
-        rapid: c.rapidTimer > 0
-      }));
-
-      const compactBullets = state.bullets.map(b => ({
-        colorIdx: b.colorIdx,
-        x: Math.round(b.x * 1000) / 1000,
-        y: Math.round(b.y * 1000) / 1000,
-        r: b.radius
-      }));
-
-      const compactBonuses = state.bonuses.map(bon => ({
-        type: bon.type,
-        x: bon.x,
-        y: bon.y,
-        r: bon.radius,
-        mult: bon.multiplier,
-        hits: bon.hits,
-        maxHits: bon.maxHits,
-        lastHitterId: bon.lastHitterId
-      }));
-
-      broadcastToGuests({
-        type: 'GAME_STATE',
-        countdown: state.countdown,
-        timeLeft: Math.ceil(state.timeLeft),
-        grid: Array.from(state.grid),
-        cannons: compactCannons,
-        bullets: compactBullets,
-        bonuses: compactBonuses
-      });
-    }
-
-    function applyNetworkGameState(msg) {
-      if (state.countdown !== msg.countdown) {
-        state.countdown = msg.countdown;
-        updateCountdownUI();
-      }
-      state.timeLeft = msg.timeLeft;
-      if (msg.grid && msg.grid.length === GRID_SIZE * GRID_SIZE) {
-        state.grid = Uint8Array.from(msg.grid);
-      }
-      state.cannons = msg.cannons || [];
-      state.bullets = (msg.bullets || []).map(b => ({
-        colorIdx: b.colorIdx,
-        x: b.x,
-        y: b.y,
-        radius: b.r
-      }));
-      state.bonuses = (msg.bonuses || []).map(bon => ({
-        type: bon.type,
-        x: bon.x,
-        y: bon.y,
-        radius: bon.r,
-        multiplier: bon.mult,
-        hits: bon.hits,
-        maxHits: bon.maxHits,
-        lastHitterId: bon.lastHitterId
-      }));
-    }
-
-    // --- INTERFAZ DE LA PARTIDA Y RENDERIZADO CANVAS ---
-    function startMatchClientView() {
-      switchView('game');
-      document.getElementById('game-overlay').classList.remove('hidden');
-      document.getElementById('overlay-countdown').classList.remove('hidden');
-      document.getElementById('overlay-gameover').classList.add('hidden');
-      state.gameRunning = true;
-      updateCountdownUI();
-      resizeCanvas();
-    }
-
-    function updateCountdownUI() {
-      const overlay = document.getElementById('game-overlay');
-      const cdBox = document.getElementById('overlay-countdown');
-      const cdNum = document.getElementById('countdown-number');
-
-      if (state.countdown > 0) {
-        overlay.classList.remove('hidden');
-        cdBox.classList.remove('hidden');
-        cdNum.textContent = state.countdown;
-        sfx.playTone(440, 'sine', 0.12, 0.15);
-      } else {
-        cdBox.classList.add('hidden');
-        if (state.gameRunning) {
-          overlay.classList.add('hidden');
-          sfx.playTone(660, 'triangle', 0.18, 0.18);
-        }
-      }
-    }
-
-    function showGameOverOverlay() {
-      sfx.win();
-      const overlay = document.getElementById('game-overlay');
-      const overBox = document.getElementById('overlay-gameover');
-      document.getElementById('overlay-countdown').classList.add('hidden');
-      overlay.classList.remove('hidden');
-      overBox.classList.remove('hidden');
-
-      const info = state.winnerInfo;
-      document.getElementById('winner-title').textContent = `¡Gana ${info.winnerName}!`;
-      document.getElementById('winner-subtitle').textContent = `Controló el ${info.standings[0]?.percent || 0}% del tablero`;
-
-      const list = document.getElementById('scoreboard-list');
-      list.innerHTML = '';
-      info.standings.forEach((row, idx) => {
-        const col = PALETTE[row.colorIdx] || PALETTE[0];
-        const div = document.createElement('div');
-        div.className = 'flex items-center justify-between text-xs sm:text-sm py-1';
-        div.innerHTML = `
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-slate-400">#${idx + 1}</span>
-            <span class="w-3 h-3 rounded-full" style="background:${col.hex}"></span>
-            <span class="font-semibold text-white">${row.label}</span>
-          </div>
-          <span class="font-arcade font-bold text-amber-300">${row.percent}%</span>
-        `;
-        list.appendChild(div);
-      });
-
-      document.getElementById('btn-play-again').classList.toggle('hidden', !state.isHost);
-      document.getElementById('btn-back-lobby').classList.toggle('hidden', !state.isHost);
-    }
-
-    function updateHUD() {
-      const mins = Math.floor(state.timeLeft / 60);
-      const secs = Math.floor(state.timeLeft % 60);
-      document.getElementById('hud-timer').textContent =
-        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-
-      const stats = computeTerritoryStats();
-      const bar = document.getElementById('territory-bar');
-      bar.innerHTML = '';
-      stats.forEach((s) => {
-        if (s.percent <= 0) return;
-        const seg = document.createElement('div');
-        seg.style.width = `${s.percent}%`;
-        seg.style.backgroundColor = PALETTE[s.colorIdx]?.hex || '#38bdf8';
-        seg.className = 'h-full transition-all duration-150 flex items-center justify-center text-[10px] font-bold text-slate-950 overflow-hidden';
-        if (s.percent >= 12) seg.textContent = `${s.percent}%`;
-        bar.appendChild(seg);
-      });
-
-      if (stats.length > 0) {
-        document.getElementById('hud-left-label').textContent = `Líder: ${stats[0].label} (${stats[0].percent}%)`;
-      }
-    }
-
-    // --- RENDERIZADO EN CANVAS ---
-    const canvas = document.getElementById('game-canvas');
-    const ctx = canvas.getContext('2d');
-
-    function resizeCanvas() {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener('resize', resizeCanvas);
-
-    function renderCanvas(dt) {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const W = rect.width;
-      const H = rect.height;
-      if (W === 0 || H === 0) return;
-
-      ctx.clearRect(0, 0, W, H);
-
-      const cellW = W / GRID_SIZE;
-      const cellH = H / GRID_SIZE;
-
-      // 1. Dibujar celdas de territorio
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
-          const colorIdx = state.grid[r * GRID_SIZE + c];
-          const pal = PALETTE[colorIdx] || PALETTE[0];
-          ctx.fillStyle = pal.hex;
-          ctx.fillRect(c * cellW, r * cellH, cellW + 0.6, cellH + 0.6);
-        }
-      }
-
-      // Cuadrícula sutil para textura arcade
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
       ctx.lineWidth = 1;
-      for (let i = 1; i < GRID_SIZE; i++) {
+      for (let c = 1; c < COLS; c++) {
         ctx.beginPath();
-        ctx.moveTo(i * cellW, 0);
-        ctx.lineTo(i * cellW, H);
+        ctx.moveTo(c * CELL_W, 0);
+        ctx.lineTo(c * CELL_W, 540);
         ctx.stroke();
+      }
+      for (let r = 1; r < ROWS; r++) {
         ctx.beginPath();
-        ctx.moveTo(0, i * cellH);
-        ctx.lineTo(W, i * cellH);
+        ctx.moveTo(0, r * CELL_H);
+        ctx.lineTo(720, r * CELL_H);
         ctx.stroke();
       }
 
-      // 2. Dibujar Bonus centrales interactivos
-      const now = performance.now() / 1000;
-      state.bonuses.forEach((bon) => {
-        const bx = bon.x * W;
-        const by = bon.y * H;
-        const br = bon.radius * W * (1 + Math.sin(now * 6) * 0.06);
+      bonuses.forEach(drawBonusRing);
 
-        // Halo exterior
-        ctx.save();
+      bullets.forEach((b) => {
         ctx.beginPath();
-        ctx.arc(bx, by, br + 6, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+        ctx.arc(b.x, b.y, 4.5 + (b.power - 1), 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
         ctx.fill();
+      });
 
-        // Anillo de progreso de impactos
-        const progress = (bon.hits || 0) / (bon.maxHits || 4);
-        if (progress > 0) {
+      entities.forEach((ent) => {
+        if (!ent.isBot && ent.id === localId) {
           ctx.beginPath();
-          ctx.arc(bx, by, br + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 4;
+          ctx.arc(ent.aimX, ent.aimY, 7, 0, Math.PI * 2);
+          ctx.strokeStyle = ent.color + 'aa';
+          ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
-        // Cuerpo del orbe
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fillStyle = bon.type === 'BOMB' ? '#f43f5e' : (bon.type === 'RAPID' ? '#10b981' : '#f59e0b');
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
-
-        // Texto multiplicador (x2, x4, x8, x16)
-        ctx.fillStyle = '#0f172a';
-        ctx.font = `bold ${Math.max(12, Math.round(br * 0.72))}px Fredoka, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const icon = bon.type === 'BOMB' ? '💣' : (bon.type === 'RAPID' ? '⚡' : '');
-        ctx.fillText(`${icon}x${bon.multiplier || bon.mult || 2}`, bx, by);
-        ctx.restore();
-      });
-
-      // 3. Dibujar Balas en vuelo
-      state.bullets.forEach((b) => {
-        const bx = b.x * W;
-        const by = b.y * H;
-        const br = (b.radius || 0.013) * W;
-
-        ctx.beginPath();
-        ctx.arc(bx, by, br + 2, 0, Math.PI * 2);
-        ctx.fillStyle = '#0f172a';
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-      });
-
-      // 4. Dibujar Partículas
-      for (let i = state.particles.length - 1; i >= 0; i--) {
-        const p = state.particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.life -= dt;
-        if (p.life <= 0) {
-          state.particles.splice(i, 1);
-          continue;
-        }
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x * W, p.y * H, p.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-
-      // 5. Dibujar Cañones de los jugadores
-      state.cannons.forEach((c) => {
-        const cx = c.x * W;
-        const cy = c.y * H;
-        const baseR = Math.max(14, W * 0.032);
-        const pal = PALETTE[c.colorIdx] || PALETTE[0];
-        const isMe = c.playerId === state.myId;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-
-        // Resaltar cañón propio con aro blanco pulsante
-        if (isMe) {
+        if (ent.shieldTimer > 0) {
           ctx.beginPath();
-          ctx.arc(0, 0, baseR + 7, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.arc(ent.x, ent.y, 28, 0, Math.PI * 2);
+          ctx.strokeStyle = '#60a5fa';
           ctx.lineWidth = 2.5;
-          ctx.setLineDash([4, 3]);
           ctx.stroke();
-          ctx.setLineDash([]);
         }
 
-        // Tubo del cañón rotado
         ctx.save();
-        ctx.rotate(c.angle);
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        const barrelLen = baseR * 1.45;
-        const barrelW = baseR * 0.72;
-        ctx.beginPath();
-        ctx.roundRect(0, -barrelW / 2, barrelLen, barrelW, 4);
-        ctx.fill();
-        ctx.stroke();
+        ctx.translate(ent.x, ent.y);
+        ctx.rotate(ent.angle);
+        ctx.fillStyle = ent.color;
+        ctx.fillRect(0, -5, 24, 10);
         ctx.restore();
 
-        // Base circular del cañón
         ctx.beginPath();
-        ctx.arc(0, 0, baseR, 0, Math.PI * 2);
-        ctx.fillStyle = pal.dark;
+        ctx.arc(ent.x, ent.y, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#0f172a';
+        ctx.strokeStyle = ent.color;
         ctx.stroke();
 
-        // Indicador de recarga (cooldown)
-        const cdRatio = typeof c.cdRatio === 'number'
-          ? c.cdRatio
-          : (c.maxCooldown > 0 ? c.cooldown / c.maxCooldown : 0);
-
-        if (cdRatio > 0) {
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR * 0.65, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - cdRatio));
-          ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-        } else {
-          // Punto listo para disparar
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR * 0.35, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-        }
-
-        ctx.restore();
-
-        // Etiqueta con el nombre del jugador debajo/encima del cañón
-        ctx.save();
-        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        const labelY = cy + baseR + 14 > H - 6 ? cy - baseR - 8 : cy + baseR + 14;
-        const labelText = isMe ? `★ ${c.name}` : c.name;
-        const textW = ctx.measureText(labelText).width;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.fillText(ent.tag, ent.x, ent.y - 21);
+
+        const cadRatio = Math.min(1, ent.cadenceMult / 2.2);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(ent.x - 18, ent.y + 18, 36, 5);
+        ctx.fillStyle = ent.cadenceMult >= 1 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(ent.x - 18, ent.y + 18, 36 * cadRatio, 5);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        ctx.fillText(`${ent.cadenceMult.toFixed(1)}x`, ent.x, ent.y + 32);
+      });
+
+      particles.forEach((p) => {
         ctx.beginPath();
-        ctx.roundRect(cx - textW / 2 - 5, labelY - 9, textW + 10, 14, 5);
+        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
         ctx.fill();
-
-        ctx.fillStyle = isMe ? '#fde047' : '#f8fafc';
-        ctx.fillText(labelText, cx, labelY + 1);
-        ctx.restore();
       });
     }
 
-    // --- LOOP DE ANIMACIÓN PRINCIPAL ---
-    function mainLoop(timestamp) {
-      if (!lastFrameTime) lastFrameTime = timestamp;
-      const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
-      lastFrameTime = timestamp;
+    function setAimFromPointer(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      const x = (clientX - rect.left) * scaleX;
+      const y = (clientY - rect.top) * scaleY;
 
-      if (state.screen === 'game') {
-        if (state.isHost && state.gameRunning) {
-          hostSimulationStep(dt);
-
-          netSyncAccumulator += dt;
-          if (netSyncAccumulator >= 0.04) { // ~25 Hz sync
-            netSyncAccumulator = 0;
-            sendNetworkSnapshot();
-          }
-        }
-        updateHUD();
-        renderCanvas(dt);
-      }
-
-      requestAnimationFrame(mainLoop);
-    }
-
-    // --- ENTRADAS DE USUARIO (MOUSE + TOUCH + TECLADO) ---
-    function triggerLocalShoot(clientX = null, clientY = null) {
-      if (state.screen !== 'game' || !state.gameRunning || state.countdown > 0) return;
-
-      let targetAngle = null;
-      if (clientX !== null && clientY !== null) {
-        const myCannon = state.cannons.find(c => c.playerId === state.myId);
-        if (myCannon) {
-          const rect = canvas.getBoundingClientRect();
-          const normX = (clientX - rect.left) / rect.width;
-          const normY = (clientY - rect.top) / rect.height;
-          targetAngle = Math.atan2(normY - myCannon.y, normX - myCannon.x);
-        }
-      }
-
-      if (state.isHost) {
-        fireCannonForPlayer(state.myId, targetAngle);
-      } else if (state.hostConn && state.hostConn.open) {
-        state.hostConn.send({ type: 'SHOOT', targetAngle });
-        sfx.shoot();
+      const me = entities.find((e) => e.id === localId);
+      if (me) {
+        me.aimX = Math.max(0, Math.min(720, x));
+        me.aimY = Math.max(0, Math.min(540, y));
       }
     }
 
-    // --- EVENT LISTENERS DE BOTONES Y CONTROLES ---
-    window.addEventListener('DOMContentLoaded', () => {
-      initHomeUI();
-      requestAnimationFrame(mainLoop);
+    canvas.addEventListener('pointerdown', (e) => {
+      setAimFromPointer(e);
+    });
 
-      // Sonido
-      document.getElementById('btn-sound').addEventListener('click', () => {
-        sfx.enabled = !sfx.enabled;
-        document.getElementById('sound-icon').textContent = sfx.enabled ? '🔊' : '🔇';
-        if (sfx.enabled) sfx.playTone(520, 'sine', 0.08, 0.1);
-      });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons > 0 || e.pointerType === 'touch') {
+        setAimFromPointer(e);
+      }
+    });
 
-      // Salir de sala / juego
-      document.getElementById('btn-leave').addEventListener('click', () => {
-        cleanupNetwork();
-        window.history.replaceState({}, '', window.location.pathname);
-        switchView('home');
-      });
+    canvas.addEventListener('touchstart', (e) => {
+      setAimFromPointer(e);
+    }, { passive: true });
 
-      // Crear sala
-      document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
+    function connectPeer(targetRoom) {
+      if (peer) {
+        try { peer.destroy(); } catch (_) {}
+      }
+      const code = targetRoom || randomRoomCode();
+      roomCode = code;
+      roomInput.value = code;
+      roomCodeText.textContent = code;
+      roomBadge.classList.remove('hidden');
+      shareBtn.classList.remove('hidden');
 
-      // Unirse a sala
-      document.getElementById('btn-join-room').addEventListener('click', () => {
-        joinOnlineRoom(document.getElementById('input-room-code').value);
-      });
-      document.getElementById('input-room-code').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') joinOnlineRoom(e.target.value);
-      });
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', code);
+      window.history.replaceState({}, '', url.toString());
 
-      // Práctica solo
-      document.getElementById('btn-solo-practice').addEventListener('click', startSoloPractice);
+      const peerId = isHost ? `cc_room_${code}` : undefined;
+      peer = new Peer(peerId);
 
-      // Copiar enlace de invitación
-      document.getElementById('btn-copy-link').addEventListener('click', () => {
-        const shareUrl = `${window.location.origin}${window.location.pathname}?sala=${state.roomCode}`;
-        const tempInput = document.createElement('input');
-        tempInput.value = shareUrl;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-
-        const label = document.getElementById('copy-link-text');
-        label.textContent = '¡Enlace copiado!';
-        showToast('Enlace copiado. Pégalo en el chat de la llamada');
-        setTimeout(() => { label.textContent = 'Copiar enlace para invitar'; }, 2500);
-      });
-
-      // Modos en Lobby (Host)
-      document.getElementById('mode-teams').addEventListener('click', () => {
-        if (!state.isHost) return;
-        state.mode = 'teams';
-        rebalanceTeams();
-        broadcastLobbyState();
-        renderLobby();
-      });
-      document.getElementById('mode-ffa').addEventListener('click', () => {
-        if (!state.isHost) return;
-        state.mode = 'ffa';
-        rebalanceTeams();
-        broadcastLobbyState();
-        renderLobby();
-      });
-
-      // Bots en Lobby
-      document.getElementById('btn-add-bot').addEventListener('click', () => {
-        if (state.isHost) addBotPlayer(false);
-      });
-      document.getElementById('btn-remove-bot').addEventListener('click', () => {
-        if (state.isHost) removeBotPlayer();
-      });
-
-      // Iniciar partida
-      document.getElementById('btn-start-game').addEventListener('click', () => {
-        if (state.isHost) initMatchHost();
-      });
-
-      // Revancha / Volver a sala
-      document.getElementById('btn-play-again').addEventListener('click', () => {
-        if (state.isHost) initMatchHost();
-      });
-      document.getElementById('btn-back-lobby').addEventListener('click', () => {
-        if (state.isHost) {
-          state.gameRunning = false;
-          broadcastToGuests({ type: 'BACK_TO_LOBBY' });
-          enterLobby();
+      peer.on('open', () => {
+        if (!isHost) {
+          const conn = peer.connect(`cc_room_${code}`);
+          connections = [conn];
+          conn.on('open', () => {
+            showToast(`Conectado a sala ${code}`);
+          });
+        } else {
+          showToast(`Sala ${code} lista`);
         }
       });
 
-      // Controles en Canvas (PointerDown soporta mouse y touch sin duplicar eventos)
-      canvas.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        triggerLocalShoot(e.clientX, e.clientY);
+      peer.on('connection', (conn) => {
+        connections.push(conn);
+        showToast('Un compañero se unió a la sala');
       });
 
-      // Botón grande inferior para móviles (dispara hacia donde apunta el péndulo)
-      document.getElementById('btn-fire-mobile').addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        triggerLocalShoot(null, null);
+      peer.on('error', () => {
+        showToast('Modo local/P2P listo — puedes jugar ya');
       });
+    }
 
-      // Barra espaciadora en teclado
-      window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && state.screen === 'game') {
-          e.preventDefault();
-          triggerLocalShoot(null, null);
-        }
+    createRoomBtn.addEventListener('click', () => {
+      isHost = true;
+      buildEntities();
+      connectPeer(randomRoomCode());
+    });
+
+    joinRoomBtn.addEventListener('click', () => {
+      const code = (roomInput.value || '').toUpperCase().trim().slice(0, 6);
+      if (code.length < 4) {
+        showToast('Escribe el código de sala');
+        return;
+      }
+      isHost = false;
+      buildEntities();
+      connectPeer(code);
+    });
+
+    shareBtn.addEventListener('click', async () => {
+      const url = new URL(window.location.href);
+      if (roomCode) url.searchParams.set('sala', roomCode);
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        showToast('Enlace de sala copiado');
+      } catch (_) {
+        showToast(url.toString());
+      }
+    });
+
+    startMatchBtn.addEventListener('click', () => {
+      if (!roomCode) {
+        roomCode = randomRoomCode();
+        roomInput.value = roomCode;
+        roomCodeText.textContent = roomCode;
+        roomBadge.classList.remove('hidden');
+        shareBtn.classList.remove('hidden');
+      }
+      buildEntities();
+      matchTimeLeft = parseInt(durationSelect.value, 10) || 120;
+      timerBadge.classList.remove('hidden');
+      matchRunning = true;
+      lobbyOverlay.classList.add('hidden');
+      showToast('¡A pintar el mapa!');
+    });
+
+    openLobbyBtn.addEventListener('click', () => {
+      matchRunning = false;
+      renderLobbyList();
+      lobbyOverlay.classList.remove('hidden');
+    });
+
+    [modeSelect, botLevelSelect, botsCountSelect].forEach((el) => {
+      el.addEventListener('change', () => {
+        if (!matchRunning) buildEntities();
       });
     });
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      updateGame(dt);
+      drawGame();
+      requestAnimationFrame(loop);
+    }
+
+    initQueryRoom();
+    buildEntities();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
