@@ -72,6 +72,12 @@
       gap: 5px;
     }
 
+    .pill.urgent {
+      background: rgba(185, 28, 28, 0.45);
+      border-color: #f87171;
+      color: #fecaca;
+    }
+
     /* Barra unificada del 100% */
     .dominance-bar {
       width: 100%;
@@ -159,9 +165,9 @@
 
     .field-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 12px;
-      align-items: center;
+      align-items: flex-end;
     }
 
     label {
@@ -187,7 +193,13 @@
       text-transform: uppercase;
       letter-spacing: 2px;
       font-weight: 800;
-      max-width: 150px;
+    }
+
+    .icon-btn {
+      padding: 9px 10px;
+      font-size: 0.88rem;
+      border-radius: 10px;
+      flex-shrink: 0;
     }
 
     .grid-2 {
@@ -266,7 +278,7 @@
       border-radius: 999px;
       font-size: 0.8rem;
       font-weight: 700;
-      z-index: 25;
+      z-index: 40;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.2s ease;
@@ -286,6 +298,7 @@
         <span id="timerBadge" class="pill hidden">⏱️ <strong id="timerText">02:00</strong></span>
       </div>
       <div style="display:flex; gap:6px;">
+        <button id="soundToggleBtn" class="btn small secondary" type="button" title="Activar/Silenciar sonido">🔊 Sonido</button>
         <button id="shareBtn" class="btn small secondary hidden" type="button">🔗 Copiar enlace</button>
         <button id="openLobbyBtn" class="btn small secondary" type="button">⚙️ Sala</button>
       </div>
@@ -305,16 +318,17 @@
       <p class="subtitle">Conquista territorio, apunta con clic/toque y disputa bonus hasta 8 jugadores.</p>
 
       <div class="field-row">
-        <div style="flex: 1;">
+        <div style="flex: 0.85;">
           <label for="initialsInput">Tus iniciales (2 a 4 letras)</label>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="CAMI" />
-            <button id="randomInitBtn" class="btn small secondary" type="button" title="Siglas aleatorias">🎲</button>
-          </div>
+          <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="CAMI" />
         </div>
-        <div style="flex: 1;">
-          <label for="roomInput">Código de sala (6 chars)</label>
-          <input id="roomInput" type="text" maxlength="6" placeholder="Ej: K8M4X2" style="text-transform:uppercase;" />
+        <div style="flex: 1.15;">
+          <label for="roomInput">Código de sala (6 dígitos)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="roomInput" type="text" maxlength="6" placeholder="123456" inputmode="numeric" style="letter-spacing:2px;font-weight:800;" />
+            <button id="randomRoomBtn" class="btn secondary icon-btn" type="button" title="Generar nuevo código">🎲</button>
+            <button id="copyRoomBtn" class="btn secondary icon-btn" type="button" title="Copiar código / enlace de sala">📋</button>
+          </div>
         </div>
       </div>
 
@@ -377,6 +391,8 @@
     const CELL_H = 540 / ROWS;
     const MAX_PLAYERS = 8;
     const MAX_BONUSES = 2;
+    const STORAGE_KEY_INITIALS = 'color_clash_player_initials';
+    const STORAGE_KEY_SOUND = 'color_clash_sound_enabled';
 
     // Colores vivos y bien diferenciados
     const PALETTE = [
@@ -410,8 +426,10 @@
     const ctx = canvas.getContext('2d');
 
     const initialsInput = document.getElementById('initialsInput');
-    const randomInitBtn = document.getElementById('randomInitBtn');
     const roomInput = document.getElementById('roomInput');
+    const randomRoomBtn = document.getElementById('randomRoomBtn');
+    const copyRoomBtn = document.getElementById('copyRoomBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
     const modeSelect = document.getElementById('modeSelect');
     const botLevelSelect = document.getElementById('botLevelSelect');
     const botsCountSelect = document.getElementById('botsCountSelect');
@@ -430,6 +448,147 @@
     const timerText = document.getElementById('timerText');
     const toastEl = document.getElementById('toast');
 
+    // --- Motor de audio sintetizado (Web Audio API sin archivos externos) ---
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function loadSoundPreference() {
+      try {
+        const val = localStorage.getItem(STORAGE_KEY_SOUND);
+        if (val !== null) soundEnabled = val === 'true';
+      } catch (_) {}
+      updateSoundButtonUI();
+    }
+
+    function saveSoundPreference() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SOUND, String(soundEnabled));
+      } catch (_) {}
+      updateSoundButtonUI();
+    }
+
+    function updateSoundButtonUI() {
+      soundToggleBtn.textContent = soundEnabled ? '🔊 Sonido' : '🔇 Silencio';
+    }
+
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0, endFreq = null) {
+      const ctxAudio = ensureAudioContext();
+      if (!ctxAudio) return;
+
+      const now = ctxAudio.currentTime + delay;
+      const osc = ctxAudio.createOscillator();
+      const gain = ctxAudio.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctxAudio.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    // Cada bonus / efecto tiene un sonido distintivo
+    function playBonusEffectSound(effectCode) {
+      if (!soundEnabled) return;
+      switch (effectCode) {
+        case 'x2':
+          playTone(520, 0.11, 'triangle', 0.09, 0, 740);
+          playTone(740, 0.13, 'triangle', 0.09, 0.09, 980);
+          break;
+        case 'x4':
+          playTone(620, 0.1, 'sawtooth', 0.075, 0, 920);
+          playTone(920, 0.1, 'sawtooth', 0.075, 0.08, 1240);
+          playTone(1240, 0.14, 'triangle', 0.09, 0.16, 1520);
+          break;
+        case 'burst':
+          playTone(340, 0.08, 'square', 0.06, 0, 620);
+          playTone(460, 0.08, 'square', 0.06, 0.06, 780);
+          playTone(580, 0.1, 'square', 0.06, 0.12, 920);
+          break;
+        case 'bomb':
+          playTone(180, 0.28, 'sawtooth', 0.12, 0, 48);
+          playTone(95, 0.32, 'triangle', 0.12, 0.02, 36);
+          break;
+        case 'shield':
+          playTone(440, 0.14, 'sine', 0.09, 0, 660);
+          playTone(660, 0.18, 'sine', 0.08, 0.11, 880);
+          break;
+        case 'freeze':
+          playTone(1350, 0.18, 'sine', 0.08, 0, 820);
+          playTone(1050, 0.2, 'triangle', 0.07, 0.09, 540);
+          break;
+        case 'slow':
+          playTone(360, 0.22, 'sawtooth', 0.075, 0, 175);
+          playTone(220, 0.25, 'sine', 0.08, 0.12, 120);
+          break;
+        case 'chaos':
+          playTone(500, 0.08, 'square', 0.065, 0, 860);
+          playTone(860, 0.08, 'square', 0.065, 0.07, 320);
+          playTone(320, 0.09, 'square', 0.065, 0.14, 740);
+          break;
+        default:
+          playTone(600, 0.12, 'triangle', 0.08, 0, 800);
+      }
+    }
+
+    function playDiceRollSound() {
+      playTone(420, 0.06, 'triangle', 0.07, 0, 560);
+      playTone(560, 0.06, 'triangle', 0.07, 0.06, 440);
+      playTone(680, 0.08, 'triangle', 0.08, 0.12, 880);
+    }
+
+    function playTenSecondsAlertSound() {
+      playTone(784, 0.12, 'triangle', 0.1, 0, 784);
+      playTone(1046, 0.16, 'triangle', 0.1, 0.14, 1046);
+    }
+
+    function playTickTockSound(isTick) {
+      if (isTick) {
+        playTone(1180, 0.045, 'square', 0.055, 0, 920);
+      } else {
+        playTone(840, 0.055, 'triangle', 0.065, 0, 620);
+      }
+    }
+
+    function playMatchEndSound() {
+      playTone(523.25, 0.14, 'triangle', 0.09, 0, 523.25);
+      playTone(659.25, 0.14, 'triangle', 0.09, 0.14, 659.25);
+      playTone(783.99, 0.28, 'triangle', 0.1, 0.28, 1046.5);
+    }
+
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      saveSoundPreference();
+      if (soundEnabled) {
+        ensureAudioContext();
+        playTone(660, 0.1, 'triangle', 0.08, 0, 880);
+        showToast('🔊 Sonido activado');
+      } else {
+        showToast('🔇 Sonido silenciado');
+      }
+    });
+
     let peer = null;
     let connections = [];
     let isHost = true;
@@ -444,6 +603,10 @@
 
     let matchRunning = false;
     let matchTimeLeft = 120;
+    let tenSecAlertTriggered = false;
+    let lastWholeSecond = -1;
+    let tickToggle = true;
+
     let bonusSpawnTimer = 4.0;
     let lastFrameTime = performance.now();
 
@@ -458,34 +621,101 @@
       return RANDOM_TAGS[Math.floor(Math.random() * RANDOM_TAGS.length)];
     }
 
+    function saveInitialsToStorage(tag) {
+      try {
+        if (tag && tag.length >= 2) {
+          localStorage.setItem(STORAGE_KEY_INITIALS, tag);
+        }
+      } catch (_) {}
+    }
+
+    function loadInitialsFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_INITIALS);
+        if (saved && saved.trim().length >= 2) {
+          return saved.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        }
+      } catch (_) {}
+      return null;
+    }
+
     function sanitizeInitials(raw) {
       const cleaned = (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
       if (cleaned.length >= 2) return cleaned;
       return randomTag();
     }
 
+    // Genera un código aleatorio de exactamente 6 dígitos (100000 - 999999)
     function randomRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let out = '';
-      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
-      return out;
+      const num = Math.floor(100000 + Math.random() * 900000);
+      return String(num);
     }
 
-    function initQueryRoom() {
+    function applyRoomCodeUI(code) {
+      roomCode = code;
+      roomInput.value = code;
+      roomCodeText.textContent = code;
+      roomBadge.classList.remove('hidden');
+      shareBtn.classList.remove('hidden');
+    }
+
+    async function copyRoomShareInfo() {
+      const codeToShare = (roomInput.value || '').replace(/\D/g, '').slice(0, 6) || roomCode || randomRoomCode();
+      applyRoomCodeUI(codeToShare);
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', codeToShare);
+      window.history.replaceState({}, '', url.toString());
+
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        showToast(`📋 Enlace y sala ${codeToShare} copiados`);
+      } catch (_) {
+        showToast(`Sala: ${codeToShare}`);
+      }
+    }
+
+    function initQueryAndStorage() {
+      loadSoundPreference();
+
       const params = new URLSearchParams(window.location.search);
       const sala = params.get('sala');
-      if (sala) {
-        roomInput.value = sala.toUpperCase().slice(0, 6);
+      if (sala && sala.trim().length >= 4) {
+        const cleanRoom = sala.replace(/\D/g, '').slice(0, 6) || sala.toUpperCase().slice(0, 6);
+        applyRoomCodeUI(cleanRoom);
+      } else {
+        applyRoomCodeUI(randomRoomCode());
       }
-      initialsInput.value = randomTag();
+
+      const savedTag = loadInitialsFromStorage();
+      if (savedTag) {
+        initialsInput.value = savedTag;
+      } else {
+        const generated = randomTag();
+        initialsInput.value = generated;
+        saveInitialsToStorage(generated);
+      }
     }
 
-    randomInitBtn.addEventListener('click', () => {
-      initialsInput.value = randomTag();
+    randomRoomBtn.addEventListener('click', () => {
+      const newCode = randomRoomCode();
+      applyRoomCodeUI(newCode);
+      showToast(`🎲 Nuevo código de sala: ${newCode}`);
     });
 
+    copyRoomBtn.addEventListener('click', copyRoomShareInfo);
+    shareBtn.addEventListener('click', copyRoomShareInfo);
+
     initialsInput.addEventListener('input', () => {
-      initialsInput.value = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      const cleaned = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      initialsInput.value = cleaned;
+      if (cleaned.length >= 2) {
+        saveInitialsToStorage(cleaned);
+      }
+    });
+
+    roomInput.addEventListener('input', () => {
+      roomInput.value = roomInput.value.replace(/\D/g, '').slice(0, 6);
     });
 
     function getSpawnPoints(count) {
@@ -502,7 +732,6 @@
       return spots.slice(0, count);
     }
 
-    // Divide el 100% del tablero desde el inicio entre todos los participantes
     function assignInitialFullTerritory() {
       grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       if (!entities.length) return;
@@ -531,6 +760,7 @@
       const botsCount = Math.min(MAX_PLAYERS - 1, parseInt(botsCountSelect.value, 10) || 0);
       const localTag = sanitizeInitials(initialsInput.value);
       initialsInput.value = localTag;
+      saveInitialsToStorage(localTag);
 
       const roster = [{ id: localId, tag: localTag, isBot: false, botLevel: null }];
       for (let i = 1; i <= botsCount; i++) {
@@ -760,12 +990,14 @@
       if (!target) return;
       if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos') {
         if (target.shieldTimer > 0) {
+          playBonusEffectSound('shield');
           showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} con escudo`);
           return;
         }
       }
 
-      // Todos los poderes potenciadores son temporales para mantener equilibrio
+      playBonusEffectSound(effectCode);
+
       if (effectCode === 'x2') {
         target.powerMult = 2;
         target.powerTimer = 6.0;
@@ -821,8 +1053,9 @@
         const isGood = Math.random() < 0.5;
         const pool = isGood ? goodPool : badPool;
         const picked = pool[Math.floor(Math.random() * pool.length)];
+        playDiceRollSound();
         showToast(`🎲 DADO de ${contender ? contender.tag : '???'} → ${isGood ? 'SUERTE' : 'TRAMPA'}`);
-        applyEffectToEntity(contender, picked, 'DADO 🎲');
+        setTimeout(() => applyEffectToEntity(contender, picked, 'DADO 🎲'), 140);
       }
     }
 
@@ -887,12 +1120,32 @@
       if (!matchRunning) return;
 
       matchTimeLeft = Math.max(0, matchTimeLeft - dt);
-      const mins = Math.floor(matchTimeLeft / 60);
-      const secs = Math.floor(matchTimeLeft % 60);
+      const ceilSec = Math.ceil(matchTimeLeft);
+      const mins = Math.floor(ceilSec / 60);
+      const secs = ceilSec % 60;
       timerText.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+      if (!tenSecAlertTriggered && matchTimeLeft <= 10.0 && matchTimeLeft > 0) {
+        tenSecAlertTriggered = true;
+        playTenSecondsAlertSound();
+        showToast('⏱️ ¡Quedan 10 segundos!');
+      }
+
+      if (matchTimeLeft <= 5.0 && matchTimeLeft > 0) {
+        timerBadge.classList.add('urgent');
+        if (ceilSec !== lastWholeSecond) {
+          lastWholeSecond = ceilSec;
+          playTickTockSound(tickToggle);
+          tickToggle = !tickToggle;
+        }
+      } else {
+        timerBadge.classList.remove('urgent');
+      }
 
       if (matchTimeLeft <= 0) {
         matchRunning = false;
+        timerBadge.classList.remove('urgent');
+        playMatchEndSound();
         const counts = computeTerritoryCounts();
         let bestEnt = entities[0];
         entities.forEach((e) => {
@@ -986,7 +1239,6 @@
           const bn = bonuses[j];
           const dist = Math.hypot(b.x - bn.x, b.y - bn.y);
           if (dist <= bn.radius + 6) {
-            // Cada impacto suma fijo (sin multiplicar por x4) para que nadie acapare bonus al instante
             bn.hitsByEntity[b.ownerId] = (bn.hitsByEntity[b.ownerId] || 0) + 12;
             bn.progress += 14;
             spawnBurst(b.x, b.y, bn.color, 7);
@@ -1079,7 +1331,6 @@
     function drawGame() {
       ctx.clearRect(0, 0, 720, 540);
 
-      // Celdas con colores sólidos y vibrantes
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const owner = grid[r][c];
@@ -1093,7 +1344,6 @@
         }
       }
 
-      // Grilla sutil para distinguir bloques
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
       ctx.lineWidth = 1;
       for (let c = 1; c < COLS; c++) {
@@ -1111,7 +1361,6 @@
 
       bonuses.forEach(drawBonusRing);
 
-      // Balas con borde oscuro para destacar sobre colores vivos
       bullets.forEach((b) => {
         const rad = 5 + (b.power - 1) * 0.8;
         ctx.beginPath();
@@ -1124,7 +1373,6 @@
       });
 
       entities.forEach((ent) => {
-        // Mira hacia última posición de clic/toque
         if (!ent.isBot && ent.id === localId) {
           ctx.beginPath();
           ctx.arc(ent.aimX, ent.aimY, 8, 0, Math.PI * 2);
@@ -1133,7 +1381,6 @@
           ctx.stroke();
         }
 
-        // Arco temporizador de poder o escudo activo
         if (ent.powerTimer > 0) {
           const ratio = ent.powerTimer / (ent.powerMult === 4 ? 5.0 : 6.0);
           ctx.beginPath();
@@ -1152,7 +1399,6 @@
           ctx.stroke();
         }
 
-        // Tubo del cañón con contraste
         ctx.save();
         ctx.translate(ent.x, ent.y);
         ctx.rotate(ent.angle);
@@ -1162,7 +1408,6 @@
         ctx.fillRect(2, -3.5, 22, 7);
         ctx.restore();
 
-        // Base del cañón
         ctx.beginPath();
         ctx.arc(ent.x, ent.y, 15, 0, Math.PI * 2);
         ctx.fillStyle = '#0f172a';
@@ -1171,7 +1416,6 @@
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
-        // Iniciales con fondo pill oscuro para legibilidad total
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(ent.x - 20, ent.y - 33, 40, 14);
         ctx.fillStyle = '#ffffff';
@@ -1179,7 +1423,6 @@
         ctx.textAlign = 'center';
         ctx.fillText(ent.tag, ent.x, ent.y - 23);
 
-        // Badge de estado temporal (x2, x4, hielo, lento)
         let statusText = '';
         if (ent.freezeTimer > 0) statusText = `❄️ ${ent.freezeTimer.toFixed(1)}s`;
         else if (ent.slowTimer > 0) statusText = `🐌 ${ent.slowTimer.toFixed(1)}s`;
@@ -1194,7 +1437,6 @@
           ctx.fillText(statusText, ent.x, ent.y - 40);
         }
 
-        // Marcador de cadencia bajo el cañón
         const cadRatio = Math.min(1, ent.cadenceMult / 2.2);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(ent.x - 19, ent.y + 18, 38, 16);
@@ -1230,6 +1472,7 @@
     }
 
     canvas.addEventListener('pointerdown', (e) => {
+      ensureAudioContext();
       setAimFromPointer(e);
     });
 
@@ -1240,6 +1483,7 @@
     });
 
     canvas.addEventListener('touchstart', (e) => {
+      ensureAudioContext();
       setAimFromPointer(e);
     }, { passive: true });
 
@@ -1248,11 +1492,7 @@
         try { peer.destroy(); } catch (_) {}
       }
       const code = targetRoom || randomRoomCode();
-      roomCode = code;
-      roomInput.value = code;
-      roomCodeText.textContent = code;
-      roomBadge.classList.remove('hidden');
-      shareBtn.classList.remove('hidden');
+      applyRoomCodeUI(code);
 
       const url = new URL(window.location.href);
       url.searchParams.set('sala', code);
@@ -1290,9 +1530,9 @@
     });
 
     joinRoomBtn.addEventListener('click', () => {
-      const code = (roomInput.value || '').toUpperCase().trim().slice(0, 6);
-      if (code.length < 4) {
-        showToast('Escribe el código de sala');
+      const code = (roomInput.value || '').replace(/\D/g, '').slice(0, 6);
+      if (code.length !== 6) {
+        showToast('Escribe el código de 6 dígitos');
         return;
       }
       isHost = false;
@@ -1300,35 +1540,27 @@
       connectPeer(code);
     });
 
-    shareBtn.addEventListener('click', async () => {
-      const url = new URL(window.location.href);
-      if (roomCode) url.searchParams.set('sala', roomCode);
-      try {
-        await navigator.clipboard.writeText(url.toString());
-        showToast('Enlace de sala copiado');
-      } catch (_) {
-        showToast(url.toString());
-      }
-    });
-
     startMatchBtn.addEventListener('click', () => {
-      if (!roomCode) {
-        roomCode = randomRoomCode();
-        roomInput.value = roomCode;
-        roomCodeText.textContent = roomCode;
-        roomBadge.classList.remove('hidden');
-        shareBtn.classList.remove('hidden');
-      }
+      ensureAudioContext();
+      const currentCode = (roomInput.value || '').replace(/\D/g, '').slice(0, 6);
+      applyRoomCodeUI(currentCode.length === 6 ? currentCode : randomRoomCode());
+
       buildEntities();
       matchTimeLeft = parseInt(durationSelect.value, 10) || 120;
+      tenSecAlertTriggered = false;
+      lastWholeSecond = -1;
+      tickToggle = true;
+      timerBadge.classList.remove('urgent');
       timerBadge.classList.remove('hidden');
       matchRunning = true;
       lobbyOverlay.classList.add('hidden');
+      playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
       showToast('¡A conquistar el mapa!');
     });
 
     openLobbyBtn.addEventListener('click', () => {
       matchRunning = false;
+      timerBadge.classList.remove('urgent');
       renderLobbyList();
       lobbyOverlay.classList.remove('hidden');
     });
@@ -1347,7 +1579,7 @@
       requestAnimationFrame(loop);
     }
 
-    initQueryRoom();
+    initQueryAndStorage();
     buildEntities();
     requestAnimationFrame(loop);
   </script>
