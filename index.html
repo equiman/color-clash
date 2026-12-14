@@ -720,6 +720,20 @@
     const readyBtn = document.getElementById('readyBtn');
     const startMatchBtn = document.getElementById('startMatchBtn');
     const openLobbyBtn = document.getElementById('openLobbyBtn');
+
+    function syncTopbarLobbyOrSurrenderButton() {
+      if (!openLobbyBtn) return;
+      if (matchRunning && !isSpectator) {
+        openLobbyBtn.textContent = '🏳️ Rendirse';
+        openLobbyBtn.title = 'Rendirse y quedarte como espectador hasta que termine la partida';
+      } else if (matchRunning && isSpectator) {
+        openLobbyBtn.textContent = '👁️ Espectador';
+        openLobbyBtn.title = 'Estás observando la partida como espectador';
+      } else {
+        openLobbyBtn.textContent = '⚙️ Sala';
+        openLobbyBtn.title = 'Abrir configuración de sala';
+      }
+    }
     const shareBtn = document.getElementById('shareBtn');
     const lobbyOverlay = document.getElementById('lobbyOverlay');
     const playerListEl = document.getElementById('playerList');
@@ -940,6 +954,7 @@
     const POST_MATCH_DISPLAY_SECONDS = 30;
 
     let matchRunning = false;
+    let isSpectator = false;
     let postMatchActive = false;
     let postMatchTimeLeft = 0;
     let lastVictorySummary = null;
@@ -1383,7 +1398,8 @@
           activeBonusColor: null,
           botThinkTimer: Math.random() * 0.25,
           botTakeover: false,
-          disconnected: false
+          disconnected: false,
+          surrendered: false
         };
       });
 
@@ -1460,6 +1476,79 @@
       victoryBanner.classList.remove('hidden');
     }
 
+    function returnToLobbyWithoutWinner(reasonMsg = '🏳️ Todos se rindieron — volviendo a la sala sin ganador') {
+      matchRunning = false;
+      isSpectator = false;
+      postMatchActive = false;
+      postMatchTimeLeft = 0;
+      lastVictorySummary = null;
+      bullets = [];
+      bonuses = [];
+      particles = [];
+      victoryBanner.classList.add('hidden');
+      timerBadge.classList.remove('urgent');
+      timerBadge.classList.add('hidden');
+      activeEffectsDock.innerHTML = '';
+      syncTopbarLobbyOrSurrenderButton();
+
+      entities.forEach((e) => {
+        e.surrendered = false;
+      });
+      if (isHost) {
+        remotePlayers.forEach((rp) => {
+          rp.surrendered = false;
+        });
+        buildEntities();
+        broadcastToClients({ type: 'match_aborted_no_winner', msg: reasonMsg });
+        broadcastLobbyState();
+      }
+      renderLobbyList();
+      renderDynamicGuide();
+      evaluateLobbyStartReadiness();
+      renderDominanceBar();
+      lobbyOverlay.classList.remove('hidden');
+      showToast(reasonMsg);
+    }
+
+    function checkAllHumansSurrendered() {
+      if (!isHost || !matchRunning) return false;
+      const humanEntities = entities.filter((e) => !e.isBot);
+      if (humanEntities.length >= 2 && humanEntities.every((e) => !!e.surrendered)) {
+        returnToLobbyWithoutWinner('🏳️ Todos los jugadores se rindieron — sin ganador');
+        return true;
+      }
+      return false;
+    }
+
+    function surrenderMatch() {
+      if (!matchRunning || isSpectator) return;
+      ensureAudioContext();
+      isSpectator = true;
+      syncTopbarLobbyOrSurrenderButton();
+      renderActiveEffectsDock();
+
+      if (isSpectator) return;
+      const me = entities.find((e) => e.id === localId);
+      if (me && !me.surrendered) {
+        me.surrendered = true;
+        me.cadenceMult = 0;
+        me.bonusShotsLeft = 0;
+      }
+
+      if (isHost) {
+        showToast(`🏳️ ${me ? me.tag : 'Anfitrión'} se rindió — ahora es espectador`, me ? me.color : null, true);
+        if (checkAllHumansSurrendered()) return;
+        broadcastMatchState(false);
+      } else {
+        sendToHost({
+          type: 'client_surrender',
+          id: localId,
+          tag: sanitizeInitials(initialsInput.value)
+        });
+        showToast('🏳️ Te rendiste — quedaste como espectador hasta que acabe la partida');
+      }
+    }
+
     function closeVictoryAndOpenLobby() {
       postMatchActive = false;
       postMatchTimeLeft = 0;
@@ -1523,8 +1612,16 @@
 
     function renderActiveEffectsDock() {
       if (!activeEffectsDock) return;
+      if (!matchRunning) {
+        activeEffectsDock.innerHTML = '';
+        return;
+      }
+      if (isSpectator) {
+        activeEffectsDock.innerHTML = `<div class="active-effect-chip" style="border-color:#94a3b8;color:#e2e8f0;">👁️ Modo espectador · Esperando fin de partida</div>`;
+        return;
+      }
       const me = entities.find((e) => e.id === localId);
-      if (!me || !matchRunning) {
+      if (!me || me.surrendered) {
         activeEffectsDock.innerHTML = '';
         return;
       }
@@ -2181,6 +2278,8 @@
 
       if (matchTimeLeft <= 0) {
         matchRunning = false;
+        isSpectator = false;
+        syncTopbarLobbyOrSurrenderButton();
         timerBadge.classList.remove('urgent');
         playMatchEndSound();
         const summary = buildVictorySummary();
@@ -2202,6 +2301,10 @@
       const nowMs = performance.now();
 
       entities.forEach((ent) => {
+        if (ent.surrendered) {
+          ent.cadenceMult = 0;
+          return;
+        }
         if (ent.hurtFlashTimer > 0) {
           ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
         }
@@ -2529,7 +2632,8 @@
       });
 
       entities.forEach((ent) => {
-        if (!ent.isBot && ent.id === localId) {
+        if (ent.surrendered) return;
+        if (!ent.isBot && ent.id === localId && !isSpectator) {
           ctx.beginPath();
           ctx.arc(ent.aimX, ent.aimY, 8, 0, Math.PI * 2);
           ctx.strokeStyle = '#ffffff';
@@ -2890,6 +2994,19 @@
         if (isNew) {
           showToast(`👋 ${sanitizeInitials(msg.tag)} entró a la sala`);
         }
+      } else if (msg.type === 'client_surrender') {
+        const ent = entities.find((e) => !e.isBot && e.id === pid);
+        const rp = remotePlayers.get(pid);
+        if (rp) rp.surrendered = true;
+        if (ent) {
+          ent.surrendered = true;
+          ent.cadenceMult = 0;
+          ent.bonusShotsLeft = 0;
+        }
+        showToast(`🏳️ ${ent ? ent.tag : sanitizeInitials(msg.tag)} se rindió — espectador`, ent ? ent.color : null, true);
+        if (!checkAllHumansSurrendered()) {
+          broadcastMatchState(false);
+        }
       } else if (msg.type === 'client_input') {
         const ent = markRemotePlayerAliveInMatch(pid, msg.tag);
         const rp = remotePlayers.get(pid);
@@ -2916,6 +3033,11 @@
         joinRoomBtn.textContent = 'Unirse';
         updateReadyButtonUI();
       }
+      if (msg.type === 'match_aborted_no_winner') {
+        returnToLobbyWithoutWinner(msg.msg || '🏳️ Todos se rindieron — sin ganador');
+        return;
+      }
+
       if (msg.type === 'room_closed') {
         closeCurrentRoom(false);
         connBadge.textContent = '🔴 Sala cerrada por el anfitrión';
@@ -2957,6 +3079,15 @@
       } else if (msg.type === 'match_state') {
         const wasRunning = matchRunning;
         matchRunning = !!msg.matchRunning;
+        if (!matchRunning) {
+          isSpectator = false;
+        } else {
+          const meInMsg = Array.isArray(msg.entities) ? msg.entities.find((e) => e.id === localId) : null;
+          if (meInMsg && meInMsg.surrendered) {
+            isSpectator = true;
+          }
+        }
+        syncTopbarLobbyOrSurrenderButton();
         matchTimeLeft = Number(msg.matchTimeLeft) || 0;
         if (Array.isArray(msg.grid) && msg.grid.length === ROWS) {
           grid = msg.grid;
@@ -3393,7 +3524,9 @@
       victoryBanner.classList.add('hidden');
       timerBadge.classList.remove('urgent');
       timerBadge.classList.remove('hidden');
+      isSpectator = false;
       matchRunning = true;
+      syncTopbarLobbyOrSurrenderButton();
       lobbyOverlay.classList.add('hidden');
       playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
       showToast('¡A conquistar el mapa!');
@@ -3456,7 +3589,13 @@
     });
 
     openLobbyBtn.addEventListener('click', () => {
+      if (matchRunning && !isSpectator) {
+        surrenderMatch();
+        return;
+      }
       matchRunning = false;
+      isSpectator = false;
+      syncTopbarLobbyOrSurrenderButton();
       postMatchActive = false;
       victoryBanner.classList.add('hidden');
       timerBadge.classList.remove('urgent');
