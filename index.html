@@ -534,6 +534,8 @@
     const CELL_H = 540 / ROWS;
     const MAX_PLAYERS = 8;
     const MAX_BONUSES = 2;
+    const BOMB_RADIUS_BLOCKS = 5;
+    const BOMB_RADIUS_PX = BOMB_RADIUS_BLOCKS * CELL_W;
     const STORAGE_KEY_INITIALS = 'color_clash_player_initials';
     const STORAGE_KEY_SOUND = 'color_clash_sound_enabled';
 
@@ -555,8 +557,8 @@
       x2:       { label: 'Cadencia x2',    icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros.' },
       x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (se acumula con x2).' },
       burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 5 tiros.' },
-      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Dispara 8 balas en círculo durante 5 tiros.' },
-      bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Explota al instante pintando un área amplia de tu color.' },
+      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla en el bonus disparando 8 balas en 360°.' },
+      bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Explota en el bonus pintando un radio de 5 bloques de tu color.' },
       shield:   { label: 'Escudo (5)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul de 5 golpes de grosor; bloquea ataques y restaura cadencia < 1.' },
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 5 turnos.' },
       slow:     { label: 'Lento',          icon: '🐌',  color: '#f43f5e', desc: 'Reduce la cadencia a la mitad durante 5 turnos.' },
@@ -567,7 +569,7 @@
       { kind: 'good', code: 'x2', label: 'CADENCIA x2 (5 tiros)', icon: 'x2', color: BONUS_EFFECT_META.x2.color },
       { kind: 'good', code: 'x4', label: 'CADENCIA x4 (5 tiros)', icon: 'x4', color: BONUS_EFFECT_META.x4.color },
       { kind: 'good', code: 'burst', label: 'RÁFAGA +3 (5 tiros)', icon: '+3', color: BONUS_EFFECT_META.burst.color },
-      { kind: 'good', code: 'shrapnel', label: 'METRALLA 360° (5 tiros)', icon: '💥', color: BONUS_EFFECT_META.shrapnel.color },
+      { kind: 'good', code: 'shrapnel', label: 'METRALLA 360° (8 balas)', icon: '💥', color: BONUS_EFFECT_META.shrapnel.color },
       { kind: 'good', code: 'bomb', label: 'BOMBA EN ZONA', icon: '💣', color: BONUS_EFFECT_META.bomb.color },
       { kind: 'good', code: 'shield', label: 'ESCUDO (5 golpes)', icon: '🛡️', color: BONUS_EFFECT_META.shield.color }
     ];
@@ -780,6 +782,7 @@
     let roomCode = '';
     let localId = 'p_' + Math.random().toString(36).slice(2, 8);
     let localReady = false;
+    let hasJoinedOrHostedRoom = false;
     let remotePlayers = new Map(); // id -> { id, tag, ready, aimX, aimY }
     let lobbyAutoCountdown = null;
 
@@ -954,6 +957,15 @@
     }
 
     function updateReadyButtonUI() {
+      readyBtn.disabled = !hasJoinedOrHostedRoom;
+      if (!hasJoinedOrHostedRoom) {
+        localReady = false;
+        readyBtn.textContent = '✋ Listo';
+        readyBtn.classList.remove('ready-on');
+        readyBtn.title = 'Crea una sala o únete a una primero';
+        return;
+      }
+      readyBtn.title = '';
       readyBtn.textContent = localReady ? '✅ Listo' : '✋ Listo';
       readyBtn.classList.toggle('ready-on', localReady);
     }
@@ -1041,6 +1053,10 @@
     });
 
     readyBtn.addEventListener('click', () => {
+      if (!hasJoinedOrHostedRoom) {
+        showToast('Primero crea una sala o únete a una');
+        return;
+      }
       ensureAudioContext();
       localReady = !localReady;
       updateReadyButtonUI();
@@ -1413,16 +1429,30 @@
         target.bonusShotsLeft = 5;
         showToast(`🔥 ${target.tag} activó RÁFAGA +3 (5 tiros)`);
       } else if (effectCode === 'shrapnel') {
-        target.powerMult = 1;
-        target.bonusMode = 'shrapnel';
-        target.bonusShotsLeft = 5;
-        showToast(`💥 ${target.tag} activó METRALLA 360° (5 tiros)`);
+        const sx = bonusPos ? bonusPos.x : target.x;
+        const sy = bonusPos ? bonusPos.y : target.y;
+        const pellets = 8;
+        const speed = 345;
+        for (let i = 0; i < pellets; i++) {
+          const a = (i * Math.PI * 2) / pellets;
+          bullets.push({
+            ownerId: target.id,
+            color: target.color,
+            x: sx + Math.cos(a) * 10,
+            y: sy + Math.sin(a) * 10,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed,
+            bouncesLeft: 4
+          });
+        }
+        spawnBurst(sx, sy, target.color, 18);
+        showToast(`💥 ¡METRALLA de ${target.tag} disparó 8 balas en 360°!`);
       } else if (effectCode === 'bomb') {
         const bx = bonusPos ? bonusPos.x : target.x;
         const by = bonusPos ? bonusPos.y : target.y;
-        paintRadius(bx, by, 92, target.id, true);
-        spawnBurst(bx, by, target.color, 26);
-        showToast(`💣 ¡BOMBA de ${target.tag} explotó en la zona!`);
+        paintRadius(bx, by, BOMB_RADIUS_PX, target.id, true);
+        spawnBurst(bx, by, target.color, 32);
+        showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`);
       } else if (effectCode === 'shield') {
         target.shieldHits = 5;
         if (target.baseCadence < 1.0) {
@@ -1529,13 +1559,6 @@
         if (ent.bonusMode === 'burst') {
           for (let i = -1; i <= 1; i++) {
             spawnSingleBullet(ent, ent.angle + i * 0.16);
-          }
-        } else if (ent.bonusMode === 'shrapnel') {
-          // Metralla abierta en 8 direcciones alrededor de la torre
-          const pellets = 8;
-          for (let i = 0; i < pellets; i++) {
-            const a = ent.angle + (i * Math.PI * 2) / pellets;
-            spawnSingleBullet(ent, a);
           }
         } else {
           spawnSingleBullet(ent, ent.angle);
@@ -1670,6 +1693,237 @@
       const BASE_SHOT_INTERVAL = 0.48; // 1 turno de cadencia 1 = 0.48s
 
       entities.forEach((ent) => {
+        if (ent.hurtFlashTimer > 0) {
+          ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
+        }
+
+        // Pausa tras recibir disparo y recuperación gradual de cadencia base hacia 1.0
+        if (ent.hurtRecoveryDelay > 0) {
+          ent.hurtRecoveryDelay = Math.max(0, ent.hurtRecoveryDelay - dt);
+        } else if (ent.baseCadence < 1.0) {
+          ent.baseCadence = Math.min(1.0, Number((ent.baseCadence + dt * 0.055).toFixed(3)));
+        }
+
+        // Descontar turnos de penalización (1 turno = 0.48s)
+        if (ent.debuffTurnsLeft > 0) {
+          ent.debuffTurnAccum += dt;
+          while (ent.debuffTurnAccum >= BASE_SHOT_INTERVAL && ent.debuffTurnsLeft > 0) {
+            ent.debuffTurnAccum -= BASE_SHOT_INTERVAL;
+            ent.debuffTurnsLeft--;
+            if (ent.debuffTurnsLeft === 0) {
+              ent.debuffType = null;
+            }
+          }
+        }
+
+        updateCadence(ent);
+
+        if (ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0) {
+          return;
+        }
+
+        if (ent.isBot) {
+          updateBot(ent, dt);
+        }
+
+        if (ent.debuffType === 'chaos' && ent.debuffTurnsLeft > 0) {
+          ent.angle += dt * 7.8;
+        } else {
+          const desired = Math.atan2(ent.aimY - ent.y, ent.aimX - ent.x);
+          ent.angle = desired;
+        }
+
+        if (ent.cadenceMult <= 0.01) return;
+
+        ent.fireCooldown -= dt * ent.cadenceMult;
+        if (ent.fireCooldown <= 0) {
+          ent.fireCooldown = BASE_SHOT_INTERVAL;
+          fireEntityVolley(ent);
+        }
+      });
+
+      bonuses.forEach((bn) => {
+        bn.ttl -= dt;
+      });
+      bonuses = bonuses.filter((bn) => bn.ttl > 0);
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        let bounced = false;
+        if (b.x <= 6) { b.x = 6; b.vx = Math.abs(b.vx); bounced = true; }
+        if (b.x >= 714) { b.x = 714; b.vx = -Math.abs(b.vx); bounced = true; }
+        if (b.y <= 6) { b.y = 6; b.vy = Math.abs(b.vy); bounced = true; }
+        if (b.y >= 534) { b.y = 534; b.vy = -Math.abs(b.vy); bounced = true; }
+
+        if (bounced) {
+          b.bouncesLeft--;
+          if (b.bouncesLeft < 0) {
+            bullets.splice(i, 1);
+            continue;
+          }
+        }
+
+        // 1. Impacto contra bonus (5 disparos para activarlo)
+        let hitBonus = false;
+        for (let j = bonuses.length - 1; j >= 0; j--) {
+          const bn = bonuses[j];
+          if (Math.hypot(b.x - bn.x, b.y - bn.y) <= bn.radius + 6) {
+            bn.hitsCount++;
+            bn.hitsByEntity[b.ownerId] = (bn.hitsByEntity[b.ownerId] || 0) + 1;
+            bn.lastShooterId = b.ownerId;
+            spawnBurst(b.x, b.y, b.color, 6);
+            bullets.splice(i, 1);
+            hitBonus = true;
+            if (bn.hitsCount >= bn.hitsNeeded) {
+              resolveBonus(bn);
+            }
+            break;
+          }
+        }
+        if (hitBonus) continue;
+
+        // 2. Impacto contra torres enemigas: resta 0.1 de cadencia hasta llegar a 0 (si no tiene escudo)
+        const shooter = entities.find((e) => e.id === b.ownerId);
+        let hitTower = false;
+        for (let k = 0; k < entities.length; k++) {
+          const targetTower = entities[k];
+          if (targetTower.id === b.ownerId) continue;
+          if (shooter && shooter.team && targetTower.team === shooter.team) continue;
+
+          if (Math.hypot(b.x - targetTower.x, b.y - targetTower.y) <= 22) {
+            if (targetTower.shieldHits > 0) {
+              targetTower.shieldHits = Math.max(0, targetTower.shieldHits - 1);
+              if (targetTower.shieldHits === 0) {
+                playShieldBreakCrashSound();
+                spawnBurst(targetTower.x, targetTower.y, '#93c5fd', 18);
+                showToast(`💥 ¡Escudo de ${targetTower.tag} destruido!`);
+              } else {
+                playShieldHitSound();
+                spawnBurst(b.x, b.y, '#60a5fa', 8);
+              }
+            } else {
+              targetTower.baseCadence = Math.max(0.0, Number((targetTower.baseCadence - 0.1).toFixed(1)));
+              targetTower.hurtFlashTimer = 0.22;
+              targetTower.hurtRecoveryDelay = 2.8;
+              playTowerHitSound();
+              spawnBurst(targetTower.x, targetTower.y, '#ef4444', 10);
+            }
+            bullets.splice(i, 1);
+            hitTower = true;
+            break;
+          }
+        }
+        if (hitTower) continue;
+
+        // 3. Conquista de bloques del mapa (30x30 px)
+        const col = Math.min(COLS - 1, Math.max(0, Math.floor(b.x / CELL_W)));
+        const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
+        const cellOwner = grid[row][col];
+
+        if (cellOwner !== b.ownerId) {
+          grid[row][col] = b.ownerId;
+          spawnBurst(b.x, b.y, b.color, 7);
+          bullets.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      renderDominanceBar();
+      renderActiveEffectsDock();
+
+      netSyncAccum += dt;
+      if (netSyncAccum >= 0.05) {
+        netSyncAccum = 0;
+        broadcastMatchState(false);
+      }
+    }
+
+    function drawBonusRing(bn) {
+      const progress = Math.min(1, bn.hitsCount / bn.hitsNeeded);
+      const startAngle = -Math.PI / 2;
+      const endAngle = startAngle + progress * Math.PI * 2;
+
+      ctx.beginPath();
+      ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
+      ctx.fillStyle = bn.invertRing ? '#f8fafc' : 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = bn.invertRing ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.2)';
+      ctx.stroke();
+
+      if (progress > 0) {
+        ctx.beginPath();
+        ctx.arc(bn.x, bn.y, bn.radius, startAngle, endAngle);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = bn.invertRing ? '#dc2626' : bn.color;
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = bn.invertRing ? '#0f172a' : '#ffffff';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bn.icon, bn.x, bn.y - 1);
+
+      ctx.font = 'bold 9px system-ui, sans-serif';
+      ctx.fillStyle = bn.invertRing ? '#991b1b' : '#cbd5e1';
+      ctx.fillText(`${bn.hitsCount}/${bn.hitsNeeded}`, bn.x, bn.y + bn.radius + 9);
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, 720, 540);
+
+      const colorById = {};
+      entities.forEach((e) => { colorById[e.id] = e.color; });
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const owner = grid[r][c];
+          ctx.fillStyle = owner && colorById[owner] ? colorById[owner] : '#162033';
+          ctx.fillRect(c * CELL_W, r * CELL_H, CELL_W + 0.5, CELL_H + 0.5);
+        }
+      }
+
+      // Rejilla limpia para bloques grandes (30x30)
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.lineWidth = 1;
+      for (let c = 1; c < COLS; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * CELL_W, 0);
+        ctx.lineTo(c * CELL_W, 540);
+        ctx.stroke();
+      }
+      for (let r = 1; r < ROWS; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * CELL_H);
+        ctx.lineTo(720, r * CELL_H);
+        ctx.stroke();
+      }
+
+      bonuses.forEach((bn) => drawBonusRing(bn));
+
+      bullets.forEach((b) => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+      });
+
+      entities.forEach((ent) => {
         if (!ent.isBot && ent.id === localId) {
           ctx.beginPath();
           ctx.arc(ent.aimX, ent.aimY, 8, 0, Math.PI * 2);
@@ -1778,10 +2032,12 @@
       setAimFromPointer(e);
     }, { passive: true });
 
-    // --- Red Multijugador híbrida (BroadcastChannel local + PeerJS P2P con STUN/TURN y reconexión) ---
+    // --- Red Multijugador híbrida (PeerJS P2P con reconexión persistente + BroadcastChannel + StorageSync) ---
     let bcChannel = null;
     let clientRoomId = null;
     let reconnectTimer = null;
+    let clientHeartbeatTimer = null;
+    let hostHeartbeatTimer = null;
     let reconnectAttempts = 0;
 
     const PEER_CONFIG = {
@@ -1791,20 +2047,60 @@
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
           { urls: 'stun:stun2.l.google.com:19302' },
-          { urls: 'stun:stun.relay.metered.ca:80' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
           {
-            urls: 'turn:global.relay.metered.ca:80',
-            username: 'e8dd65b92f62d3e36a3c7c8f',
-            credential: 'uWdWNmkhvyqTEAcO'
+            urls: 'turn:openrelay.metered.ca:80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
           },
           {
-            urls: 'turn:global.relay.metered.ca:443',
-            username: 'e8dd65b92f62d3e36a3c7c8f',
-            credential: 'uWdWNmkhvyqTEAcO'
+            urls: 'turn:openrelay.metered.ca:443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
           }
-        ]
+        ],
+        iceCandidatePoolSize: 4
       }
     };
+
+    function dispatchLocalBusMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.senderId === localId) return;
+      if (msg.room && msg.room !== roomCode) return;
+
+      if (isHost && msg.target === 'host') {
+        handleIncomingHostMessage(msg, null, msg.senderId);
+      } else if (!isHost && msg.target === 'client' && (!msg.targetId || msg.targetId === localId)) {
+        handleIncomingClientMessage(msg);
+      }
+    }
+
+    window.addEventListener('storage', (ev) => {
+      if (!ev.key || !ev.newValue) return;
+      if (ev.key === `cc_bus_${roomCode}`) {
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          dispatchLocalBusMessage(parsed);
+        } catch (_) {}
+      }
+    });
+
+    function postToLocalBus(msg) {
+      const enriched = { ...msg, room: roomCode, _ts: Date.now() + Math.random() };
+      if (bcChannel) {
+        try { bcChannel.postMessage(enriched); } catch (_) {}
+      }
+      try {
+        localStorage.setItem(`cc_bus_${roomCode}`, JSON.stringify(enriched));
+      } catch (_) {}
+    }
 
     function openBroadcastChannelForRoom(code) {
       if (bcChannel) {
@@ -1814,17 +2110,7 @@
       if (!code || typeof BroadcastChannel === 'undefined') return;
       try {
         bcChannel = new BroadcastChannel(`color_clash_bc_${code}`);
-        bcChannel.onmessage = (ev) => {
-          const msg = ev.data;
-          if (!msg || typeof msg !== 'object') return;
-          if (msg.senderId === localId) return;
-
-          if (isHost && msg.target === 'host') {
-            handleIncomingHostMessage(msg, null, msg.senderId);
-          } else if (!isHost && msg.target === 'client' && (!msg.targetId || msg.targetId === localId)) {
-            handleIncomingClientMessage(msg);
-          }
-        };
+        bcChannel.onmessage = (ev) => dispatchLocalBusMessage(ev.data);
       } catch (_) {}
     }
 
@@ -1833,9 +2119,7 @@
       if (hostConn && hostConn.open) {
         try { hostConn.send(msg); } catch (_) {}
       }
-      if (bcChannel) {
-        try { bcChannel.postMessage(msg); } catch (_) {}
-      }
+      postToLocalBus(msg);
     }
 
     function broadcastToClients(payload, specificClientId = null) {
@@ -1847,21 +2131,19 @@
           }
         }
       });
-      if (bcChannel) {
-        try { bcChannel.postMessage(msg); } catch (_) {}
-      }
+      postToLocalBus(msg);
     }
 
     function handleIncomingHostMessage(msg, conn, fallbackId) {
       const pid = msg.id || fallbackId;
       if (!pid) return;
 
-      if (msg.type === 'client_hello') {
+      if (msg.type === 'client_hello' || msg.type === 'client_ping') {
         const isNew = !remotePlayers.has(pid);
         const prev = remotePlayers.get(pid);
         remotePlayers.set(pid, {
           id: pid,
-          tag: sanitizeInitials(msg.tag),
+          tag: sanitizeInitials(msg.tag || (prev && prev.tag)),
           ready: typeof msg.ready === 'boolean' ? msg.ready : (prev ? !!prev.ready : false),
           aimX: prev ? prev.aimX : 360,
           aimY: prev ? prev.aimY : 270
@@ -1893,6 +2175,14 @@
     }
 
     function handleIncomingClientMessage(msg) {
+      if (connBadge.textContent.includes('Conectando') || connBadge.textContent.includes('Reintentando')) {
+        connBadge.textContent = '🟢 Conectado a sala';
+      }
+
+      if (!hasJoinedOrHostedRoom) {
+        hasJoinedOrHostedRoom = true;
+        updateReadyButtonUI();
+      }
       if (msg.type === 'lobby_state') {
         if (msg.mode) modeSelect.value = msg.mode;
         if (msg.botLevel) botLevelSelect.value = msg.botLevel;
@@ -2020,15 +2310,23 @@
       });
     }
 
-    function clearReconnectTimer() {
+    function clearNetTimers() {
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
+      if (clientHeartbeatTimer) {
+        clearInterval(clientHeartbeatTimer);
+        clientHeartbeatTimer = null;
+      }
+      if (hostHeartbeatTimer) {
+        clearInterval(hostHeartbeatTimer);
+        hostHeartbeatTimer = null;
+      }
     }
 
     function setupHostPeer(code) {
-      clearReconnectTimer();
+      clearNetTimers();
       reconnectAttempts = 0;
       if (peer) {
         try { peer.destroy(); } catch (_) {}
@@ -2038,6 +2336,9 @@
       remotePlayers.clear();
       hostConn = null;
       isHost = true;
+      hasJoinedOrHostedRoom = true;
+      localReady = false;
+      updateReadyButtonUI();
       clientRoomId = null;
       applyRoomCodeUI(code);
       openBroadcastChannelForRoom(code);
@@ -2052,25 +2353,32 @@
       connBadge.textContent = 'Creando sala...';
       connBadge.classList.remove('hidden');
 
+      // Anuncio periódico en sala de espera para cualquier invitado que entre tarde
+      hostHeartbeatTimer = setInterval(() => {
+        if (isHost && !matchRunning) {
+          broadcastLobbyState();
+        }
+      }, 1500);
+
       if (typeof Peer === 'undefined') {
         connBadge.textContent = '🟡 Local (sin PeerJS)';
         return;
       }
 
-      const hostPeerId = `cc_v6_${code.toLowerCase()}`;
+      const hostPeerId = `cc_room_${code.toLowerCase()}`;
       peer = new Peer(hostPeerId, PEER_CONFIG);
 
       peer.on('open', () => {
-        connBadge.textContent = '🟢 Anfitrión online';
+        connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
         buildEntities();
         broadcastLobbyState();
-        showToast(`Sala ${code} creada — comparte el enlace`);
+        showToast(`Sala ${code} lista — comparte código o enlace`);
       });
 
       peer.on('connection', (conn) => {
         conn.on('open', () => {
           clientConns.set(conn.peer, conn);
-          connBadge.textContent = `🟢 Anfitrión (${1 + clientConns.size} enlaces)`;
+          connBadge.textContent = `🟢 Anfitrión (${1 + Math.max(remotePlayers.size, clientConns.size)} jug.)`;
           broadcastLobbyState();
         });
 
@@ -2102,13 +2410,65 @@
 
       peer.on('error', (err) => {
         if (err && err.type === 'unavailable-id') {
-          const fresh = randomRoomCode();
-          setupHostPeer(fresh);
+          showToast(`La sala ${code} ya existe. Intentando unirte...`);
+          setupClientPeer(code);
         } else {
-          connBadge.textContent = '🟡 Canal local activo';
+          connBadge.textContent = '🟡 Sala local activa';
           buildEntities();
-          showToast('Red P2P ocupada — sala lista en canal local');
+          showToast('Servidor P2P lento — sala lista en red local');
         }
+      });
+    }
+
+    function connectDialHostOnOpenPeer(code) {
+      if (!peer || peer.destroyed || isHost || clientRoomId !== code) return;
+
+      const targetPeerId = `cc_room_${code.toLowerCase()}`;
+      if (hostConn) {
+        try { hostConn.close(); } catch (_) {}
+        hostConn = null;
+      }
+
+      const conn = peer.connect(targetPeerId, { reliable: true, serialization: 'json' });
+      hostConn = conn;
+      let opened = false;
+
+      const dialTimeout = setTimeout(() => {
+        if (!opened && !isHost && clientRoomId === code) {
+          reconnectAttempts++;
+          connBadge.textContent = `🔄 Buscando sala ${code} (${reconnectAttempts})...`;
+          connectDialHostOnOpenPeer(code);
+        }
+      }, 3200);
+
+      conn.on('open', () => {
+        opened = true;
+        reconnectAttempts = 0;
+        clearTimeout(dialTimeout);
+        connBadge.textContent = '🟢 Conectado';
+        hasJoinedOrHostedRoom = true;
+        updateReadyButtonUI();
+        sendClientHelloOrReady();
+        showToast(`Conectado a la sala ${code}`);
+      });
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.target && msg.target !== 'client') return;
+        if (msg.targetId && msg.targetId !== localId) return;
+        handleIncomingClientMessage(msg);
+      });
+
+      conn.on('close', () => {
+        clearTimeout(dialTimeout);
+        if (!isHost && clientRoomId === code) {
+          connBadge.textContent = '🔴 Reconectando...';
+          reconnectTimer = setTimeout(() => connectDialHostOnOpenPeer(code), 1500);
+        }
+      });
+
+      conn.on('error', () => {
+        clearTimeout(dialTimeout);
       });
     }
 
@@ -2121,75 +2481,47 @@
         try { peer.destroy(); } catch (_) {}
         peer = null;
       }
+
       peer = new Peer(undefined, PEER_CONFIG);
-      let connectedOk = false;
 
       peer.on('open', () => {
-        const targetPeerId = `cc_v6_${code.toLowerCase()}`;
-        const conn = peer.connect(targetPeerId, { reliable: true, serialization: 'json' });
-        hostConn = conn;
-
-        const openTimeout = setTimeout(() => {
-          if (!connectedOk && !isHost) {
-            reconnectAttempts++;
-            if (reconnectAttempts <= 3) {
-              connBadge.textContent = `🔄 Reintentando (${reconnectAttempts}/3)...`;
-              attemptClientPeerConnection(code);
-            } else {
-              connBadge.textContent = '🟡 Canal local';
-              showToast(`No respondió la sala ${code} por internet.`);
-            }
-          }
-        }, 5000);
-
-        conn.on('open', () => {
-          connectedOk = true;
-          reconnectAttempts = 0;
-          clearTimeout(openTimeout);
-          connBadge.textContent = '🟢 Conectado';
-          sendClientHelloOrReady();
-          showToast(`Conectado a la sala ${code}`);
-        });
-
-        conn.on('data', (msg) => {
-          if (!msg || typeof msg !== 'object') return;
-          if (msg.target && msg.target !== 'client') return;
-          if (msg.targetId && msg.targetId !== localId) return;
-          handleIncomingClientMessage(msg);
-        });
-
-        conn.on('close', () => {
-          clearTimeout(openTimeout);
-          if (!isHost && clientRoomId === code) {
-            connBadge.textContent = '🔴 Reconectando...';
-            reconnectTimer = setTimeout(() => attemptClientPeerConnection(code), 2000);
-          }
-        });
-
-        conn.on('error', () => {
-          clearTimeout(openTimeout);
-        });
+        connectDialHostOnOpenPeer(code);
       });
 
-      peer.on('error', () => {
-        if (!connectedOk && !isHost) {
+      peer.on('disconnected', () => {
+        if (!isHost && peer && !peer.destroyed) {
+          try { peer.reconnect(); } catch (_) {}
+        }
+      });
+
+      peer.on('error', (err) => {
+        if (!isHost && clientRoomId === code) {
           reconnectAttempts++;
-          if (reconnectAttempts <= 3) {
-            reconnectTimer = setTimeout(() => attemptClientPeerConnection(code), 1500);
-          } else {
-            connBadge.textContent = '🟡 Canal local';
-            showToast(`No se encontró la sala ${code}. Verifica el código.`);
-          }
+          const reason = err && err.type === 'peer-unavailable'
+            ? `Esperando anfitrión ${code}...`
+            : `Reintentando (${reconnectAttempts})...`;
+          connBadge.textContent = `🔄 ${reason}`;
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            if (peer && !peer.destroyed && peer.open) {
+              connectDialHostOnOpenPeer(code);
+            } else {
+              attemptClientPeerConnection(code);
+            }
+          }, 1800);
         }
       });
     }
 
     function setupClientPeer(code) {
-      clearReconnectTimer();
+      clearNetTimers();
       reconnectAttempts = 0;
       clientConns.clear();
       remotePlayers.clear();
       isHost = false;
+      hasJoinedOrHostedRoom = false;
+      localReady = false;
+      updateReadyButtonUI();
       clientRoomId = code;
       applyRoomCodeUI(code);
       openBroadcastChannelForRoom(code);
@@ -2200,11 +2532,18 @@
         window.history.replaceState({}, '', url.toString());
       } catch (_) {}
 
-      connBadge.textContent = 'Conectando...';
+      connBadge.textContent = `🔄 Conectando a ${code}...`;
       connBadge.classList.remove('hidden');
 
       buildEntities();
       sendClientHelloOrReady();
+
+      clientHeartbeatTimer = setInterval(() => {
+        if (!isHost && clientRoomId === code) {
+          sendClientHelloOrReady();
+        }
+      }, 1500);
+
       attemptClientPeerConnection(code);
     }
 
