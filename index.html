@@ -930,11 +930,29 @@
     let lastFrameTime = performance.now();
     let netSyncAccum = 0;
 
-    function showToast(msg) {
+    function applyToastVisuals(msg, accentColor = null) {
       toastEl.textContent = msg;
+      if (accentColor) {
+        toastEl.style.borderColor = accentColor;
+        toastEl.style.boxShadow = `0 0 18px ${accentColor}66, 0 8px 24px rgba(0, 0, 0, 0.65)`;
+        toastEl.style.background = `linear-gradient(135deg, rgba(15, 23, 42, 0.97) 0%, ${accentColor}38 100%)`;
+        toastEl.style.color = '#ffffff';
+      } else {
+        toastEl.style.borderColor = 'rgba(255, 255, 255, 0.24)';
+        toastEl.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.5)';
+        toastEl.style.background = 'rgba(15, 23, 42, 0.96)';
+        toastEl.style.color = 'var(--text)';
+      }
       toastEl.classList.add('show');
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2300);
+    }
+
+    function showToast(msg, accentColor = null, syncRemote = false) {
+      applyToastVisuals(msg, accentColor);
+      if (syncRemote && isHost) {
+        broadcastToClients({ type: 'toast_msg', msg, accentColor });
+      }
     }
 
     function randomTag() {
@@ -1684,10 +1702,10 @@
           target.shieldHits = Math.max(0, target.shieldHits - 1);
           if (target.shieldHits === 0) {
             playShieldBreakCrashSound();
-            showToast(`💥 ¡Escudo de ${target.tag} roto al bloquear ${effectCode.toUpperCase()}!`);
+            showToast(`💥 ¡Escudo de ${target.tag} roto al bloquear ${effectCode.toUpperCase()}!`, target.color, true);
           } else {
             playShieldHitSound();
-            showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/${SHIELD_MAX_HITS})`);
+            showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/${SHIELD_MAX_HITS})`, target.color, true);
           }
           return;
         }
@@ -1708,18 +1726,18 @@
           target.powerMult = 8;
           target.bonusShotsLeft = CADENCE_BONUS_SHOTS;
           target.bonusMode = 'x8';
-          showToast(`🔥⚡ ¡COMBO DE ${target.tag}: X8 (${CADENCE_BONUS_SHOTS} tiros)!`);
+          showToast(`🔥⚡ ¡COMBO DE ${target.tag}: X8 (${CADENCE_BONUS_SHOTS} tiros)!`, target.color, true);
         } else {
           target.powerMult = newMult;
           target.bonusShotsLeft = CADENCE_BONUS_SHOTS;
           target.bonusMode = effectCode;
-          showToast(`⚡ ${target.tag} activó ${target.bonusMode.toUpperCase()} (${CADENCE_BONUS_SHOTS} tiros)`);
+          showToast(`⚡ ${target.tag} activó ${target.bonusMode.toUpperCase()} (${CADENCE_BONUS_SHOTS} tiros)`, target.color, true);
         }
       } else if (effectCode === 'burst') {
         target.powerMult = 1;
         target.bonusMode = 'burst';
         target.bonusShotsLeft = BURST_SHOTS;
-        showToast(`🔥 ${target.tag} activó RÁFAGA +3 (${BURST_SHOTS} tiros)`);
+        showToast(`🔥 ${target.tag} activó RÁFAGA +3 (${BURST_SHOTS} tiros)`, target.color, true);
       } else if (effectCode === 'shrapnel') {
         const sx = bonusPos ? bonusPos.x : target.x;
         const sy = bonusPos ? bonusPos.y : target.y;
@@ -1738,7 +1756,7 @@
           });
         }
         spawnBurst(sx, sy, target.color, 18);
-        showToast(`💥 ¡METRALLA de ${target.tag} disparó 8 balas en 360°!`);
+        showToast(`💥 ¡METRALLA de ${target.tag} disparó 8 balas en 360°!`, target.color, true);
       } else if (effectCode === 'bomb') {
         const bx = bonusPos ? bonusPos.x : target.x;
         const by = bonusPos ? bonusPos.y : target.y;
@@ -1758,9 +1776,9 @@
         });
         if (strippedCount > 0) {
           playShieldBreakCrashSound();
-          showToast(`💣 ¡BOMBA de ${target.tag} rompió ${strippedCount} escudo(s) enemigo(s)!`);
+          showToast(`💣 ¡BOMBA de ${target.tag} rompió ${strippedCount} escudo(s) enemigo(s)!`, target.color, true);
         } else {
-          showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`);
+          showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`, target.color, true);
         }
       } else if (effectCode === 'shield') {
         // No es acumulable: sube máximo a 2
@@ -1770,22 +1788,22 @@
           target.debuffType = null;
           target.debuffTurnsLeft = 0;
         }
-        showToast(`🛡️ ${target.tag} activó ESCUDO (${SHIELD_MAX_HITS} golpes)`);
+        showToast(`🛡️ ${target.tag} activó ESCUDO (${SHIELD_MAX_HITS} golpes)`, target.color, true);
       } else if (effectCode === 'freeze') {
         target.debuffType = 'freeze';
         target.debuffTurnsLeft = FREEZE_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`❄️ ${target.tag} CONGELADO ${FREEZE_TURNS} turnos (${sourceLabel})`);
+        showToast(`❄️ ${target.tag} CONGELADO ${FREEZE_TURNS} turnos (${sourceLabel})`, target.color, true);
       } else if (effectCode === 'slow') {
         target.debuffType = 'slow';
         target.debuffTurnsLeft = SLOW_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`🐌 ${target.tag} LENTO ${SLOW_TURNS} turnos (${sourceLabel})`);
+        showToast(`🐌 ${target.tag} LENTO ${SLOW_TURNS} turnos (${sourceLabel})`, target.color, true);
       } else if (effectCode === 'chaos') {
         target.debuffType = 'chaos';
         target.debuffTurnsLeft = CHAOS_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`😵‍💫 ${target.tag} en CAOS ${CHAOS_TURNS} turnos (${sourceLabel})`);
+        showToast(`😵‍💫 ${target.tag} en CAOS ${CHAOS_TURNS} turnos (${sourceLabel})`, target.color, true);
       }
     }
 
@@ -1851,7 +1869,7 @@
           playDiceRollSound();
           const winner = pickPositiveBonusWinner(bonus);
           const picked = goodPool[Math.floor(Math.random() * goodPool.length)];
-          showToast(`🎁 REGALO de ${winner ? winner.tag : '???'} → ¡SUERTE!`);
+          showToast(`🎁 REGALO de ${winner ? winner.tag : '???'} → ¡SUERTE!`, winner ? winner.color : null, true);
           setTimeout(() => applyEffectToEntity(winner, picked, 'REGALO 🎁', { x: bonus.x, y: bonus.y }), 140);
         } else {
           playDiceRollSound();
@@ -1859,7 +1877,7 @@
             ? entities[Math.floor(Math.random() * entities.length)]
             : pickRandomLeastActiveEntity(bonus);
           const picked = badPool[Math.floor(Math.random() * badPool.length)];
-          showToast(`🎁 REGALO → ¡TRAMPA para ${victim ? victim.tag : '???'}!`);
+          showToast(`🎁 REGALO → ¡TRAMPA para ${victim ? victim.tag : '???'}!`, victim ? victim.color : null, true);
           setTimeout(() => applyEffectToEntity(victim, picked, 'TRAMPA 🎁', { x: bonus.x, y: bonus.y }), 140);
         }
       }
@@ -2721,6 +2739,11 @@
         joinRoomBtn.textContent = 'Unirse';
         updateReadyButtonUI();
       }
+      if (msg.type === 'toast_msg') {
+        applyToastVisuals(msg.msg, msg.accentColor || null);
+        return;
+      }
+
       if (msg.type === 'lobby_state') {
         if (msg.mode) modeSelect.value = msg.mode;
         if (msg.botLevel) botLevelSelect.value = msg.botLevel;
