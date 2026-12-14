@@ -598,14 +598,15 @@
 
       <div class="grid-2">
         <div>
-          <label for="botsCountSelect">Bots en sala (mín. 2 en total)</label>
+          <label for="botsCountSelect">Jugadores (cupos 2 a 8 · vacíos = bot)</label>
           <select id="botsCountSelect">
-            <option value="0">0 bots (solo con humanos)</option>
-            <option value="1" selected>1 bot</option>
-            <option value="2">2 bots</option>
-            <option value="3">3 bots</option>
-            <option value="5">5 bots</option>
-            <option value="7">7 bots</option>
+            <option value="2" selected>2 jugadores</option>
+            <option value="3">3 jugadores</option>
+            <option value="4">4 jugadores</option>
+            <option value="5">5 jugadores</option>
+            <option value="6">6 jugadores</option>
+            <option value="7">7 jugadores</option>
+            <option value="8">8 jugadores</option>
           </select>
         </div>
         <div>
@@ -1037,14 +1038,14 @@
 
     function renderDynamicGuide() {
       const mode = modeSelect.value;
-      const botsCount = parseInt(botsCountSelect.value, 10) || 0;
+      const slotsCount = Math.min(8, Math.max(2, parseInt(botsCountSelect.value, 10) || 2));
       const botLevel = botLevelSelect.options[botLevelSelect.selectedIndex].text;
       const dur = durationSelect.options[durationSelect.selectedIndex].text;
 
       const tabsHeader = `
         <h3>
           <span>📖 Instrucciones</span>
-          <span style="color:#93c5fd;font-size:0.72rem;">${dur} · ${botLevel} (${botsCount} bots)</span>
+          <span style="color:#93c5fd;font-size:0.72rem;">${dur} · ${botLevel} (${slotsCount} cupos)</span>
         </h3>
         <div class="guide-tabs">
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'rules' ? 'active' : ''}" data-guide-tab="rules">📜 Reglas</button>
@@ -1128,10 +1129,10 @@
 
     function getTotalParticipantsCount() {
       const humanCount = 1 + remotePlayers.size;
-      const requestedBots = parseInt(botsCountSelect.value, 10) || 0;
-      const minBotsNeeded = Math.max(0, 2 - humanCount);
-      const effectiveBots = Math.min(MAX_PLAYERS - humanCount, Math.max(requestedBots, minBotsNeeded));
-      return { humanCount, effectiveBots, total: humanCount + effectiveBots };
+      const targetSlots = Math.min(MAX_PLAYERS, Math.max(2, parseInt(botsCountSelect.value, 10) || 2));
+      const total = Math.max(humanCount, Math.min(MAX_PLAYERS, targetSlots));
+      const effectiveBots = Math.max(0, total - humanCount);
+      return { humanCount, effectiveBots, total };
     }
 
     function evaluateLobbyStartReadiness() {
@@ -1274,13 +1275,8 @@
         }
       });
 
-      const requestedBots = parseInt(botsCountSelect.value, 10) || 0;
-      const minBotsNeeded = Math.max(0, 2 - roster.length);
-      const effectiveBots = Math.min(MAX_PLAYERS - roster.length, Math.max(requestedBots, minBotsNeeded));
-
-      if (effectiveBots > requestedBots && parseInt(botsCountSelect.value, 10) === 0) {
-        botsCountSelect.value = '1';
-      }
+      const targetSlots = Math.min(MAX_PLAYERS, Math.max(2, parseInt(botsCountSelect.value, 10) || 2));
+      const effectiveBots = Math.max(0, targetSlots - roster.length);
 
       for (let i = 1; i <= effectiveBots; i++) {
         roster.push({ id: `bot_${i}`, tag: `BOT${i}`, isBot: true, botLevel, ready: true });
@@ -2756,7 +2752,7 @@
       if (msg.type === 'lobby_state') {
         if (msg.mode) modeSelect.value = msg.mode;
         if (msg.botLevel) botLevelSelect.value = msg.botLevel;
-        if (msg.botsCount !== undefined) botsCountSelect.value = String(msg.botsCount);
+        if (msg.botsCount !== undefined) botsCountSelect.value = String(Math.min(8, Math.max(2, parseInt(msg.botsCount, 10) || 2)));
         if (msg.duration) durationSelect.value = String(msg.duration);
 
         entities = (msg.entities || []).map((e) => ({
