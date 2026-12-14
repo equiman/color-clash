@@ -683,7 +683,7 @@
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
       slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
       chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      betrayal: { label: 'Traición',       icon: '🕵️',  color: '#111827', desc: 'Por 5 turnos cambia al bando rival (en Equipos) o adopta el color y bando de quien tenga menos % (en FFA).' }
+      betrayal: { label: 'Traición',       icon: '🕵️',  color: '#111827', desc: 'Durante 5 turnos no cambia tus conquistas, pero disparas el color del equipo rival (en Equipos) o del que tenga menos % (en FFA).' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -1866,26 +1866,21 @@
         const homeColor = target.homeColor || target.color;
         target.homeTeam = homeTeam;
         target.homeColor = homeColor;
+        target.team = homeTeam;
+        target.color = homeColor;
         target.betrayalTurnsLeft = BETRAYAL_TURNS;
         target.betrayalTurnAccum = 0;
 
+        const shotColor = getBetrayalShotColor(target);
         if (modeSelect.value === 'teams' || homeTeam) {
-          const nextTeam = homeTeam === 'RED' ? 'BLUE' : 'RED';
-          target.team = nextTeam;
-          target.color = nextTeam === 'RED' ? '#ef4444' : '#3b82f6';
-          target.betrayalTargetId = null;
-          showToast(`🕵️ ¡TRAICIÓN! ${target.tag} pasa al equipo ${nextTeam === 'RED' ? 'ROJO' : 'AZUL'} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, target.color, true);
+          const rivalLabel = homeTeam === 'RED' ? 'AZUL' : 'ROJO';
+          showToast(`🕵️ ¡TRAICIÓN! ${target.tag} dispara color ${rivalLabel} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
         } else {
           const counts = computeTerritoryCounts();
           const others = entities.filter((e) => e.id !== target.id && !e.disconnected);
-          if (others.length) {
-            others.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
-            const trailing = others[0];
-            target.color = trailing.color;
-            target.team = trailing.id;
-            target.betrayalTargetId = trailing.id;
-            showToast(`🕵️ ¡TRAICIÓN! ${target.tag} se pasa al bando de ${trailing.tag} (va perdiendo) por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, target.color, true);
-          }
+          const trailing = others.length ? others.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0))[0] : null;
+          const label = trailing ? `${trailing.tag} (menos %)` : 'rival con menos %';
+          showToast(`🕵️ ¡TRAICIÓN! ${target.tag} dispara color de ${label} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
         }
       }
     }
@@ -1966,11 +1961,34 @@
       }
     }
 
+    function getBetrayalShotColor(ent) {
+      if (!ent || (ent.betrayalTurnsLeft || 0) <= 0) return null;
+      const homeTeam = ent.homeTeam || ent.team || null;
+      if (modeSelect.value === 'teams' || homeTeam) {
+        return homeTeam === 'RED' ? '#3b82f6' : '#ef4444';
+      }
+      const counts = computeTerritoryCounts();
+      const candidates = entities.filter((e) => e.id !== ent.id && !e.disconnected);
+      if (!candidates.length) return ent.color;
+      candidates.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
+      return candidates[0].color;
+    }
+
+    function getEntityShotColor(ent) {
+      if ((ent.betrayalTurnsLeft || 0) > 0) {
+        return getBetrayalShotColor(ent) || ent.color;
+      }
+      return ent.color;
+    }
+
     function spawnSingleBullet(ent, ang) {
       const speed = 345;
+      const shotColor = getEntityShotColor(ent);
+      const isBetraying = (ent.betrayalTurnsLeft || 0) > 0;
       bullets.push({
         ownerId: ent.id,
-        color: ent.color,
+        color: shotColor,
+        betrayalShot: isBetraying,
         x: ent.x + Math.cos(ang) * 24,
         y: ent.y + Math.sin(ang) * 24,
         vx: Math.cos(ang) * speed,
@@ -2215,7 +2233,7 @@
               ent.team = ent.homeTeam || null;
               ent.color = ent.homeColor || ent.color;
               ent.betrayalTargetId = null;
-              showToast(`🕵️ ${ent.tag} vuelve a su bando original`, ent.color, true);
+              showToast(`🕵️ ${ent.tag} termina su traición`, ent.color, true);
             }
           }
         }
@@ -2325,7 +2343,7 @@
         for (let k = 0; k < entities.length; k++) {
           const targetTower = entities[k];
           if (targetTower.id === b.ownerId) continue;
-          if (shooter && shooter.team && targetTower.team === shooter.team) continue;
+          if (!b.betrayalShot && shooter && shooter.team && targetTower.team === shooter.team) continue;
 
           if (Math.hypot(b.x - targetTower.x, b.y - targetTower.y) <= 22) {
             if (targetTower.shieldHits > 0) {
@@ -2395,9 +2413,9 @@
         const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
         const cellOwner = grid[row][col];
         const cellOwnerEnt = cellOwner ? entities.find((e) => e.id === cellOwner) : null;
-        const isFriendlyCell = cellOwner === b.ownerId || (
+        const isFriendlyCell = !b.betrayalShot && (cellOwner === b.ownerId || (
           shooter && shooter.team && cellOwnerEnt && cellOwnerEnt.team === shooter.team
-        );
+        ));
 
         if (!isFriendlyCell) {
           grid[row][col] = b.ownerId;
