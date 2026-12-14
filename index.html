@@ -1652,6 +1652,9 @@
     }
 
     function renderDominanceBar() {
+      if (!isHost && postMatchActive && lastVictorySummary) {
+        return;
+      }
       const counts = computeTerritoryCounts();
       const totalCells = ROWS * COLS;
 
@@ -2279,6 +2282,9 @@
       if (matchTimeLeft <= 0) {
         matchRunning = false;
         isSpectator = false;
+        bullets = [];
+        bonuses = [];
+        particles = [];
         syncTopbarLobbyOrSurrenderButton();
         timerBadge.classList.remove('urgent');
         playMatchEndSound();
@@ -2286,6 +2292,7 @@
         postMatchActive = true;
         postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
         showVictoryInArena(summary, postMatchTimeLeft);
+        renderDominanceBar();
         renderActiveEffectsDock();
         broadcastMatchState(true, null, summary);
         return;
@@ -3057,25 +3064,27 @@
         if (msg.botsCount !== undefined) botsCountSelect.value = String(Math.min(8, Math.max(2, parseInt(msg.botsCount, 10) || 2)));
         if (msg.duration) durationSelect.value = String(msg.duration);
 
-        entities = (msg.entities || []).map((e) => ({
-          ...e,
-          aimX: 360,
-          aimY: 270,
-          baseCadence: 1.0,
-          cadenceMult: 1.0,
-          powerMult: 1,
-          bonusShotsLeft: 0,
-          bonusMode: null,
-          shieldHits: 0,
-          debuffType: null,
-          debuffTurnsLeft: 0,
-          hurtFlashTimer: 0
-        }));
-        assignInitialFullTerritory();
+        if (!matchRunning && !postMatchActive) {
+          entities = (msg.entities || []).map((e) => ({
+            ...e,
+            aimX: 360,
+            aimY: 270,
+            baseCadence: 1.0,
+            cadenceMult: 1.0,
+            powerMult: 1,
+            bonusShotsLeft: 0,
+            bonusMode: null,
+            shieldHits: 0,
+            debuffType: null,
+            debuffTurnsLeft: 0,
+            hurtFlashTimer: 0
+          }));
+          assignInitialFullTerritory();
+          renderDominanceBar();
+        }
         renderLobbyList();
         renderDynamicGuide();
         evaluateLobbyStartReadiness();
-        renderDominanceBar();
       } else if (msg.type === 'match_state') {
         const wasRunning = matchRunning;
         matchRunning = !!msg.matchRunning;
@@ -3089,23 +3098,27 @@
         }
         syncTopbarLobbyOrSurrenderButton();
         matchTimeLeft = Number(msg.matchTimeLeft) || 0;
-        if (Array.isArray(msg.grid) && msg.grid.length === ROWS) {
-          grid = msg.grid;
-        }
-        const localMe = entities.find((e) => e.id === localId);
-        const keepAimX = localMe ? localMe.aimX : 360;
-        const keepAimY = localMe ? localMe.aimY : 270;
+        // Solo actualizar tablero, entidades, balas y bonus mientras la partida está activa
+        // o justo cuando llega el paquete final con msg.ended; durante postMatchActive congelamos el mapa final
+        if (matchRunning || msg.ended || !postMatchActive) {
+          if (Array.isArray(msg.grid) && msg.grid.length === ROWS) {
+            grid = msg.grid;
+          }
+          const localMe = entities.find((e) => e.id === localId);
+          const keepAimX = localMe ? localMe.aimX : 360;
+          const keepAimY = localMe ? localMe.aimY : 270;
 
-        if (Array.isArray(msg.entities)) {
-          entities = msg.entities;
+          if (Array.isArray(msg.entities)) {
+            entities = msg.entities;
+          }
+          const updatedMe = entities.find((e) => e.id === localId);
+          if (updatedMe) {
+            updatedMe.aimX = keepAimX;
+            updatedMe.aimY = keepAimY;
+          }
+          bullets = msg.ended ? [] : (Array.isArray(msg.bullets) ? msg.bullets : []);
+          bonuses = msg.ended ? [] : (Array.isArray(msg.bonuses) ? msg.bonuses : []);
         }
-        const updatedMe = entities.find((e) => e.id === localId);
-        if (updatedMe) {
-          updatedMe.aimX = keepAimX;
-          updatedMe.aimY = keepAimY;
-        }
-        bullets = Array.isArray(msg.bullets) ? msg.bullets : [];
-        bonuses = Array.isArray(msg.bonuses) ? msg.bonuses : [];
 
         const ceilSec = Math.ceil(matchTimeLeft);
         const mins = Math.floor(ceilSec / 60);
