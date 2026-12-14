@@ -1096,11 +1096,12 @@
       } else {
         const negItems = ['freeze', 'slow', 'chaos', 'betrayal'].map((code) => {
           const m = BONUS_EFFECT_META[code];
+          const titleColor = code === 'betrayal' ? '#ffffff' : m.color;
           return `
             <div class="bonus-pill-item">
               <span class="bonus-color-swatch" style="background:${m.color};"></span>
               <div>
-                <div style="font-weight:800;color:${m.color};">${m.label.toLowerCase().includes(m.icon.toLowerCase()) ? m.label : `${m.icon} ${m.label}`}</div>
+                <div style="font-weight:800;color:${titleColor};">${m.label.toLowerCase().includes(m.icon.toLowerCase()) ? m.label : `${m.icon} ${m.label}`}</div>
                 <div style="color:#cbd5e1;font-size:0.69rem;">${m.desc}</div>
               </div>
             </div>
