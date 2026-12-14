@@ -3026,6 +3026,61 @@
       return bestPoint;
     }
 
+    function isBotLosingTerritory(bot) {
+      const counts = computeTerritoryCounts();
+      const totalCells = ROWS * COLS;
+      const active = entities.filter((e) => !e.surrendered);
+      if (active.length < 2) return false;
+
+      if (bot.team) {
+        let myTeamCells = 0;
+        let enemyTeamCells = 0;
+        active.forEach((e) => {
+          const c = counts[e.id] || 0;
+          if (e.team === bot.team) myTeamCells += c;
+          else enemyTeamCells += c;
+        });
+        return myTeamCells < enemyTeamCells * 0.92;
+      }
+
+      const myPct = (counts[bot.id] || 0) / totalCells;
+      const fairShare = 1 / active.length;
+      let maxRivalPct = 0;
+      active.forEach((e) => {
+        if (e.id === bot.id) return;
+        const p = (counts[e.id] || 0) / totalCells;
+        if (p > maxRivalPct) maxRivalPct = p;
+      });
+      return myPct < fairShare * 0.88 || (maxRivalPct - myPct) >= 0.08;
+    }
+
+    function findCenterTerritoryTarget(bot) {
+      // Prioriza conquistar y sostener el núcleo central del tablero (donde aparecen los bonus)
+      let best = null;
+      let bestScore = -Infinity;
+      for (let r = 6; r <= 19; r++) {
+        for (let c = 6; c <= 19; c++) {
+          const cx = (c + 0.5) * CELL_W;
+          const cy = (r + 0.5) * CELL_H;
+          const distCenter = Math.hypot(cx - 390, cy - 390);
+          if (distCenter > 220) continue;
+
+          const owner = grid[r][c];
+          const isEnemy = !isFriendlyOwnerId(bot, owner);
+          // Fuerte prioridad a celdas centrales enemigas o neutrales, más ligera rotación para mantener presión en el centro
+          const score = (isEnemy ? 120 : 12) - distCenter * 0.38 + Math.random() * 18;
+          if (score > bestScore) {
+            bestScore = score;
+            best = { x: cx, y: cy };
+          }
+        }
+      }
+      return best || {
+        x: 390 + (Math.random() - 0.5) * 140,
+        y: 390 + (Math.random() - 0.5) * 140
+      };
+    }
+
     function updateBot(bot, dt) {
       if (bot.flankFocus && bot.flankFocus.ttl > 0) {
         bot.flankFocus.ttl -= dt;
@@ -3037,18 +3092,20 @@
 
       const level = bot.botLevel || 'tactical';
       const cfg = {
-        novice:    { interval: 0.48, jitter: 0.36, bonusBias: 0.35, towerBias: 0.15, flankBias: 0.0,  defendRearProb: 0.0 },
-        tactical:  { interval: 0.24, jitter: 0.15, bonusBias: 0.62, towerBias: 0.28, flankBias: 0.25, defendRearProb: 0.82 },
-        nightmare: { interval: 0.13, jitter: 0.04, bonusBias: 0.72, towerBias: 0.30, flankBias: 0.85, defendRearProb: 0.96 }
+        novice:    { interval: 0.48, jitter: 0.36, bonusBias: 0.45, towerBias: 0.14, flankBias: 0.0,  defendRearProb: 0.0 },
+        tactical:  { interval: 0.24, jitter: 0.14, bonusBias: 0.78, towerBias: 0.22, flankBias: 0.0,  defendRearProb: 0.85 },
+        nightmare: { interval: 0.13, jitter: 0.04, bonusBias: 0.92, towerBias: 0.26, flankBias: 0.52, defendRearProb: 0.96 }
       }[level];
 
       bot.botThinkTimer = cfg.interval;
 
-      let targetX = 390 + Math.sin(performance.now() * 0.001 + bot.x) * 210;
-      let targetY = 390 + Math.cos(performance.now() * 0.0012 + bot.y) * 210;
+      // Base primordial: dominar el centro del tablero (donde aparecen los bonus)
+      const centerTarget = findCenterTerritoryTarget(bot);
+      let targetX = centerTarget.x;
+      let targetY = centerTarget.y;
       let decided = false;
 
-      // 1. Desde nivel Táctico (moderado), detectar y limpiar invasiones en su propia retaguardia
+      // 1. Táctico (moderado) y Pesadilla reaccionan cuando les invaden su propia retaguardia
       if (cfg.defendRearProb > 0 && Math.random() < cfg.defendRearProb) {
         const rearThreat = findBacklineThreatForBot(bot);
         if (rearThreat) {
@@ -3058,19 +3115,19 @@
         }
       }
 
-      // 2. Disputar bonus activos
+      // 2. Prioridad máxima: disputar bonus activos en el centro
       if (!decided && bonuses.length && Math.random() < cfg.bonusBias) {
         const chosen = bonuses[0];
-        if (hasClearPathToBonus(bot, chosen) || level === 'nightmare') {
+        if (hasClearPathToBonus(bot, chosen) || level !== 'novice') {
           targetX = chosen.x;
           targetY = chosen.y;
           decided = true;
         }
       }
 
-      // 3. Flanquear detrás de las torres rivales (Pesadilla barre sistemáticamente la franja trasera)
-      if (!decided && cfg.flankBias > 0 && Math.random() < cfg.flankBias) {
-        const flank = findEnemyFlankTarget(bot, level === 'nightmare');
+      // 3. Táctico NO flanquea los lados; solo Pesadilla usa el flanqueo trasero cuando va perdiendo territorio
+      if (!decided && level === 'nightmare' && isBotLosingTerritory(bot) && Math.random() < cfg.flankBias) {
+        const flank = findEnemyFlankTarget(bot, true);
         if (flank) {
           targetX = flank.x;
           targetY = flank.y;
@@ -3078,6 +3135,7 @@
         }
       }
 
+      // 4. Ataque directo ocasional a torreta rival si no está disputando centro/bonus
       if (!decided && Math.random() < cfg.towerBias) {
         const enemies = entities.filter((e) => !e.surrendered && e.id !== bot.id && (!bot.team || e.team !== bot.team));
         if (enemies.length) {
@@ -3087,8 +3145,8 @@
         }
       }
 
-      bot.aimX = targetX + (Math.random() - 0.5) * 65 * cfg.jitter;
-      bot.aimY = targetY + (Math.random() - 0.5) * 65 * cfg.jitter;
+      bot.aimX = targetX + (Math.random() - 0.5) * 55 * cfg.jitter;
+      bot.aimY = targetY + (Math.random() - 0.5) * 55 * cfg.jitter;
     }
 
     function hasFrontColorCover(ent) {
