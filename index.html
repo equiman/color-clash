@@ -704,8 +704,9 @@
       freeze:      { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
       slow:        { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
       chaos:       { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      annihilator: { label: 'Aniquilador',    icon: '⚡',  color: '#facc15', desc: 'Rayo láser de 2s desde el rival con menor % hacia el objetivo; pinta el camino y aplica Lento (0.5).' },
-      stink:       { label: 'Bomba Apestosa', icon: '💩',  color: '#92400e', desc: 'Ítem café móvil; al activarse explota 3x3 alrededor de la torreta con color rival. Si hay escudo, lo rompe sin extenderse.' }
+      annihilator: { label: 'Suerte', icon: '🍀', color: '#facc15', desc: 'Ítem móvil de suerte. Positiva: quien lo activa ataca al jugador (o rival de equipo) con mayor % y lo deja congelado sin escudo. Negativa: el de menor % (o del otro equipo) te ataca y activa tu escudo.' },
+      stink:       { label: 'Bomba Apestosa', icon: '💩',  color: '#92400e', desc: 'Ítem café móvil; al activarse explota 3x3 alrededor de la torreta con color rival. Si hay escudo, lo rompe sin extenderse.' },
+      dice:        { label: 'Casino', icon: '🎲', color: '#38bdf8', desc: 'Ítem móvil tipo casino: se desplaza por el mapa; 50% otorga una ventaja activa al ganador y 50% lanza un sabotaje activo al de menor participación.' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -721,13 +722,17 @@
       { kind: 'bad', code: 'freeze', label: 'CONGELAR (6 turnos)', icon: '❄️', color: BONUS_EFFECT_META.freeze.color },
       { kind: 'bad', code: 'slow', label: 'LENTO (5 turnos)', icon: '🐌', color: BONUS_EFFECT_META.slow.color },
       { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (6 turnos)', icon: '😵‍💫', color: BONUS_EFFECT_META.chaos.color },
-      { kind: 'bad', code: 'annihilator', label: 'ANIQUILADOR (2s)', icon: '⚡', color: BONUS_EFFECT_META.annihilator.color },
       { kind: 'bad', code: 'stink', label: 'BOMBA APESTOSA (3x3)', icon: '💩', color: BONUS_EFFECT_META.stink.color }
+    ];
+
+    const LUCK_BONUS_TYPES = [
+      { kind: 'luck', code: 'dice', label: 'CASINO', icon: '🎲', color: BONUS_EFFECT_META.dice.color },
+      { kind: 'luck', code: 'annihilator', label: 'SUERTE', icon: '🍀', color: BONUS_EFFECT_META.annihilator.color }
     ];
 
     let activeGuideTab = 'rules';
 
-    const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink'];
+    const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink', 'dice'];
     let enabledEffects = new Set(ALL_TOGGLABLE_EFFECTS);
 
     function isEffectEnabled(code) {
@@ -747,7 +752,7 @@
       }
       if (enabledEffects.has(code)) {
         const posCodes = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield'];
-        const negCodes = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'];
+        const negCodes = ['freeze', 'slow', 'chaos', 'stink'];
         if (posCodes.includes(code) && posCodes.filter((c) => enabledEffects.has(c) && c !== 'x8').length <= 1 && code !== 'x8') {
           showToast('Debe quedar al menos 1 ventaja activa');
           return;
@@ -1182,21 +1187,21 @@
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'rules' ? 'active' : ''}" data-guide-tab="rules">📜 Reglas</button>
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'pos' ? 'active' : ''}" data-guide-tab="pos">⚡ Ventajas</button>
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'neg' ? 'active' : ''}" data-guide-tab="neg">☠️ Sabotajes</button>
+          <button type="button" class="guide-tab-btn ${activeGuideTab === 'surprise' ? 'active' : ''}" data-guide-tab="surprise">🎰 Casino &amp; 🍀 Suerte</button>
         </div>
       `;
 
       let tabBody = '';
       if (activeGuideTab === 'rules') {
         const modeRule = mode === 'teams'
-          ? '<strong>Modo Equipos (Rojo vs Azul):</strong> Gana el equipo con más territorio. En las <strong>ventajas</strong> gana el último jugador que dispare; en los <strong>sabotajes</strong> se asigna al azar entre los jugadores que menos dispararon al objetivo.'
-          : '<strong>Modo Todos contra todos (FFA):</strong> Cada cañón defiende su color. En las <strong>ventajas</strong> gana quien más disparos dio al objetivo; en los <strong>sabotajes</strong> se asigna al azar entre quienes menos disparos alcanzaron.';
+          ? '<strong>Modo Equipos (Rojo vs Azul):</strong> Solo permite cantidad <strong>par</strong> de jugadores. Gana el equipo con más territorio. En las <strong>ventajas</strong> gana el último jugador que dispare; en los <strong>sabotajes</strong> se asigna al azar entre los jugadores que menos dispararon al objetivo.'
+          : '<strong>Modo Todos contra todos (FFA):</strong> Permite cantidades <strong>pares e impares</strong> y cada cañón defiende su color. En las <strong>ventajas</strong> gana quien más disparos dio al objetivo; en los <strong>sabotajes</strong> se asigna al azar entre quienes menos disparos alcanzaron.';
 
         tabBody = `
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div>${modeRule}</div>
             <div>🎯 <strong>Impactos seguidos a torreta:</strong> Golpes 1 al 4 aplican <strong>Lento (0.5)</strong> por <strong>5 turnos</strong> (reinicia cuenta, no acumula). Al <strong>5.º golpe seguido</strong> congela al rival (<strong>0.0</strong> por <strong>6 turnos</strong>) y le otorga <strong>Escudo (2 golpes)</strong>, mientras que al agresor también lo congela (<strong>0.0</strong> por <strong>6 turnos</strong>) <strong>sin escudo</strong>.</div>
             <div>🔄 <strong>Bonus (máx. 10s):</strong> El borde muestra el <strong>% de colores</strong> que disparan. Se activa al llegar al <strong>100%</strong> (5 tiros) o al vencer los 10s con el jugador de mayor %. Si nadie dispara: los buenos no los gana nadie y los malos se asignan al azar.</div>
-            <div>🎁 <strong>Bonus tipo regalo (🎲):</strong> Caja sorpresa con <strong>50% ventaja</strong> (otorga una ventaja al ganador) y <strong>50% sabotaje</strong> (asigna un sabotaje al que menos disparó).</div>
           </div>
         `;
       } else if (activeGuideTab === 'pos') {
@@ -1221,8 +1226,8 @@
           <div style="margin-bottom:6px;color:#93c5fd;">Se gana al completar los 5 disparos (en FFA quien más disparó; en Equipos el último en disparar). Toca cada ventaja para activarla o desactivarla:</div>
           <div class="bonus-pill-list">${posItems}</div>
         `;
-      } else {
-        const negItems = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'].map((code) => {
+      } else if (activeGuideTab === 'neg') {
+        const negItems = ['freeze', 'slow', 'chaos', 'stink'].map((code) => {
           const m = BONUS_EFFECT_META[code];
           const titleColor = m.color;
           const active = isEffectEnabled(code);
@@ -1243,6 +1248,28 @@
         tabBody = `
           <div style="margin-bottom:6px;color:#fca5a5;">Castigo automático (en <strong>FFA</strong> entre los de menos disparos; en <strong>Equipos</strong> entre quienes menos dispararon). Toca cada sabotaje para activarlo o desactivarlo:</div>
           <div class="bonus-pill-list">${negItems}</div>
+        `;
+      } else {
+        const luckItems = ['dice', 'annihilator'].map((code) => {
+          const m = BONUS_EFFECT_META[code];
+          const active = isEffectEnabled(code);
+          const canToggle = isHost;
+          const toggleAttr = canToggle
+            ? `data-toggle-effect="${code}" title="Toca para activar o desactivar en esta sala"`
+            : 'title="Solo el anfitrión puede cambiar la sala"';
+          return `
+            <div class="bonus-pill-item ${active ? 'enabled' : 'disabled'} ${canToggle ? 'togglable' : ''}" style="--pill-color:${m.color};" ${toggleAttr}>
+              <span class="bonus-color-swatch" style="background:${m.color};"></span>
+              <div>
+                <div style="font-weight:800;color:${m.color};">${m.icon} ${m.label}</div>
+                <div style="color:#cbd5e1;font-size:0.69rem;">${m.desc}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        tabBody = `
+          <div style="margin-bottom:6px;color:#bae6fd;">Ítems móviles de <strong>Casino</strong> y <strong>Suerte</strong> en el campo. Toca cada tarjeta para activarla o desactivarla:</div>
+          <div class="bonus-pill-list" style="grid-template-columns: 1fr;">${luckItems}</div>
         `;
       }
 
@@ -1295,10 +1322,34 @@
       syncRoomActionButtons();
     }
 
+    function syncBotsCountOptionsForMode() {
+      const isTeams = modeSelect.value === 'teams';
+      Array.from(botsCountSelect.options).forEach((opt) => {
+        const val = parseInt(opt.value, 10);
+        const isOdd = val % 2 !== 0;
+        opt.disabled = isTeams && isOdd;
+        opt.hidden = isTeams && isOdd;
+      });
+      let current = parseInt(botsCountSelect.value, 10) || 2;
+      if (isTeams && current % 2 !== 0) {
+        current = Math.min(MAX_PLAYERS, current + 1);
+        botsCountSelect.value = String(current);
+      }
+      return current;
+    }
+
     function getTotalParticipantsCount() {
       const humanCount = 1 + remotePlayers.size;
-      const targetSlots = Math.min(MAX_PLAYERS, Math.max(2, parseInt(botsCountSelect.value, 10) || 2));
-      const total = Math.max(humanCount, Math.min(MAX_PLAYERS, targetSlots));
+      const isTeams = modeSelect.value === 'teams';
+      let targetSlots = Math.min(MAX_PLAYERS, Math.max(2, parseInt(botsCountSelect.value, 10) || 2));
+      if (isTeams && targetSlots % 2 !== 0) {
+        targetSlots = targetSlots < MAX_PLAYERS ? targetSlots + 1 : targetSlots - 1;
+        botsCountSelect.value = String(targetSlots);
+      }
+      let total = Math.max(humanCount, Math.min(MAX_PLAYERS, targetSlots));
+      if (isTeams && total % 2 !== 0) {
+        total = Math.min(MAX_PLAYERS, total + 1);
+      }
       const effectiveBots = Math.max(0, total - humanCount);
       return { humanCount, effectiveBots, total };
     }
@@ -2081,23 +2132,39 @@
       const activePosPool = POSITIVE_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
       const activeNegPool = NEGATIVE_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
 
+      const activeLuckPool = LUCK_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
+      const hasLuck = activeLuckPool.length > 0 && (activePosPool.length > 0 || activeNegPool.length > 0);
+      const availableBuckets = [];
+      if (activePosPool.length) availableBuckets.push('positive');
+      if (activeNegPool.length) availableBuckets.push('negative');
+      if (hasLuck) availableBuckets.push('surprise');
+      if (!availableBuckets.length) return;
+
+      let chosenBucket;
       const roll = Math.random();
+      if (hasLuck && activePosPool.length && activeNegPool.length) {
+        chosenBucket = roll < 0.42 ? 'positive' : (roll < 0.72 ? 'negative' : 'surprise');
+      } else {
+        chosenBucket = availableBuckets[Math.floor(Math.random() * availableBuckets.length)];
+      }
+
       let spec;
-      if (roll < 0.5 && activePosPool.length) {
+      if (chosenBucket === 'positive') {
         const base = activePosPool[Math.floor(Math.random() * activePosPool.length)];
         spec = { ...base, category: 'positive', invertRing: false };
-      } else if (roll < 0.78 && activeNegPool.length) {
+      } else if (chosenBucket === 'negative') {
         const base = activeNegPool[Math.floor(Math.random() * activeNegPool.length)];
         spec = { ...base, category: 'negative', invertRing: true };
-      } else if (activePosPool.length || activeNegPool.length) {
+      } else {
+        const pickedLuck = activeLuckPool[Math.floor(Math.random() * activeLuckPool.length)];
         spec = {
           kind: 'surprise',
           category: 'surprise',
           invertRing: false,
-          code: 'dice',
-          label: 'SORPRESA',
-          icon: '🎲',
-          color: '#38bdf8'
+          code: pickedLuck.code,
+          label: pickedLuck.label,
+          icon: pickedLuck.icon,
+          color: pickedLuck.color
         };
       }
 
@@ -2264,21 +2331,42 @@
         target.debuffTurnAccum = 0;
         showToast(`😵‍💫 ${target.tag} en CAOS ${CHAOS_TURNS} turnos (${sourceLabel})`, target.color, true);
       } else if (effectCode === 'annihilator') {
-        const attacker = pickAnnihilatorSourceEntity(target);
+        const attacker = bonusPos && bonusPos.annihilatorAttacker ? bonusPos.annihilatorAttacker : pickAnnihilatorSourceEntity(target);
         if (!attacker) return;
 
-        // Pinta toda la línea entre atacante y objetivo de inmediato y deja el rayo láser activo por 2s
+        const isPositiveLuck = !!(bonusPos && bonusPos.luckPolarity === 'positive');
+        const isNegativeLuck = !!(bonusPos && bonusPos.luckPolarity === 'negative');
+
         paintLaserLine(attacker.x, attacker.y, target.x, target.y, attacker.id, 18);
         spawnBurst(target.x, target.y, '#facc15', 22);
         spawnBurst(attacker.x, attacker.y, '#facc15', 14);
 
-        // Aplica Lento (0.5) por 5 turnos al objetivo (sin congelar)
-        if (target.debuffType !== 'freeze' || target.debuffTurnsLeft <= 0) {
-          target.debuffType = 'slow';
-          target.debuffTurnsLeft = SLOW_TURNS;
+        if (isPositiveLuck) {
+          // Suerte positiva: quien lo activa ataca al jugador (o rival de equipo) con mayor %,
+          // lo deja freeze (6 turnos) pero SIN escudo
+          target.debuffType = 'freeze';
+          target.debuffTurnsLeft = FREEZE_TURNS;
           target.debuffTurnAccum = 0;
+          target.shieldHits = 0;
+          target.hurtFlashTimer = 0.25;
+        } else if (isNegativeLuck) {
+          // Suerte negativa: el de menor % (o del otro equipo) te ataca a ti,
+          // y a ti ("target" = quien lo activa / víctima de la trampa) se te activa el escudo
+          target.shieldHits = SHIELD_MAX_HITS;
+          target.hurtFlashTimer = 0.25;
+          if (target.debuffType !== 'freeze' || target.debuffTurnsLeft <= 0) {
+            target.debuffType = 'slow';
+            target.debuffTurnsLeft = SLOW_TURNS;
+            target.debuffTurnAccum = 0;
+          }
+        } else {
+          if (target.debuffType !== 'freeze' || target.debuffTurnsLeft <= 0) {
+            target.debuffType = 'slow';
+            target.debuffTurnsLeft = SLOW_TURNS;
+            target.debuffTurnAccum = 0;
+          }
+          target.hurtFlashTimer = 0.25;
         }
-        target.hurtFlashTimer = 0.25;
 
         laserBeams.push({
           fromId: attacker.id,
@@ -2293,13 +2381,12 @@
           paintAccum: 0
         });
 
-        const isTeams = modeSelect.value === 'teams' || !!target.team;
-        const reasonTxt = isTeams
-          ? `${attacker.tag} (menos % rival)`
-          : (entities.filter((e) => e.id !== target.id && !e.surrendered).length === 1
-            ? `${attacker.tag}`
-            : `${attacker.tag} (menos %)`);
-        showToast(`⚡ ¡ANIQUILADOR! Rayo láser de ${reasonTxt} → ${target.tag} (${sourceLabel})`, '#facc15', true);
+        const modeTxt = isPositiveLuck
+          ? `🍀 SUERTE de ${attacker.tag} congela SIN escudo a ${target.tag} (mayor %)`
+          : (isNegativeLuck
+            ? `🍀 TRAMPA de ${attacker.tag} (menor %) ataca a ${target.tag} y activa ESCUDO`
+            : `🍀 ${attacker.tag} → ${target.tag}`);
+        showToast(`${modeTxt} (${sourceLabel})`, '#facc15', true);
       } else if (effectCode === 'stink') {
         const enemyOwner = resolveStinkEnemyOwner(target);
         paint3x3AroundTower(target, enemyOwner);
@@ -2361,9 +2448,37 @@
           : pickRandomLeastActiveEntity(bonus);
         const reason = nobodyShot ? 'SIN DISPAROS (AZAR)' : 'MENOS %';
         applyEffectToEntity(target, bonus.code, reason, { x: bonus.x, y: bonus.y });
+      } else if (bonus.code === 'annihilator') {
+        if (nobodyShot) return;
+        const activator = pickPositiveBonusWinner(bonus);
+        if (!activator) return;
+        const isGood = Math.random() < 0.5;
+        emitGameSound('dice');
+
+        if (isGood) {
+          const highestEnemy = pickHighestPctRival(activator);
+          if (!highestEnemy) return;
+          showToast(`🍀 SUERTE de ${activator.tag} → ataca a ${highestEnemy.tag} (mayor %) con FREEZE sin escudo`, activator.color, true);
+          setTimeout(() => applyEffectToEntity(highestEnemy, 'annihilator', 'SUERTE 🍀', {
+            x: bonus.x,
+            y: bonus.y,
+            luckPolarity: 'positive',
+            annihilatorAttacker: activator
+          }), 140);
+        } else {
+          const lowestRival = pickAnnihilatorSourceEntity(activator);
+          if (!lowestRival) return;
+          showToast(`🍀 TRAMPA de ${activator.tag} → ${lowestRival.tag} (menor %) te ataca y activa tu ESCUDO`, '#facc15', true);
+          setTimeout(() => applyEffectToEntity(activator, 'annihilator', 'SUERTE 🍀', {
+            x: bonus.x,
+            y: bonus.y,
+            luckPolarity: 'negative',
+            annihilatorAttacker: lowestRival
+          }), 140);
+        }
       } else {
         const goodPool = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'].filter((c) => enabledEffects.has(c));
-        const badPool = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'].filter((c) => enabledEffects.has(c));
+        const badPool = ['freeze', 'slow', 'chaos', 'stink'].filter((c) => enabledEffects.has(c));
         if (!goodPool.length && !badPool.length) return;
         const isGood = Math.random() < 0.5;
 
@@ -2384,6 +2499,26 @@
           setTimeout(() => applyEffectToEntity(victim, picked, 'TRAMPA 🎁', { x: bonus.x, y: bonus.y }), 140);
         }
       }
+    }
+
+    function pickHighestPctRival(actor) {
+      if (!actor) return null;
+      const counts = computeTerritoryCounts();
+      let rivals;
+      if (modeSelect.value === 'teams' || actor.team) {
+        const rivalTeam = actor.team === 'RED' ? 'BLUE' : 'RED';
+        rivals = entities.filter((e) => e.id !== actor.id && e.team === rivalTeam && !e.surrendered);
+      } else {
+        rivals = entities.filter((e) => e.id !== actor.id && !e.surrendered);
+      }
+      if (!rivals.length) return null;
+      let maxPct = -1;
+      rivals.forEach((r) => {
+        const c = counts[r.id] || 0;
+        if (c > maxPct) maxPct = c;
+      });
+      const tied = rivals.filter((r) => (counts[r.id] || 0) === maxPct);
+      return tied[Math.floor(Math.random() * tied.length)];
     }
 
     function pickAnnihilatorSourceEntity(victim) {
@@ -2722,21 +2857,22 @@
       for (let i = bonuses.length - 1; i >= 0; i--) {
         const bn = bonuses[i];
         bn.ttl -= dt;
-        if (bn.code === 'stink') {
+        if (bn.code === 'dice' || bn.code === 'annihilator' || bn.category === 'surprise') {
+          const isSurprise = bn.code === 'dice' || bn.category === 'surprise';
+          const spd = isSurprise ? 76 : 62;
           bn.dirTimer = (bn.dirTimer || 0) - dt;
           if (bn.dirTimer <= 0) {
             const ang = Math.random() * Math.PI * 2;
-            const spd = 62;
             bn.vx = Math.cos(ang) * spd;
             bn.vy = Math.sin(ang) * spd;
-            bn.dirTimer = 1.0 + Math.random() * 1.0;
+            bn.dirTimer = isSurprise ? (0.85 + Math.random() * 0.9) : (1.0 + Math.random() * 1.0);
           }
           bn.x += (bn.vx || 0) * dt;
           bn.y += (bn.vy || 0) * dt;
-          if (bn.x <= 48) { bn.x = 48; bn.vx = Math.abs(bn.vx || 62); }
-          if (bn.x >= 672) { bn.x = 672; bn.vx = -Math.abs(bn.vx || 62); }
-          if (bn.y <= 48) { bn.y = 48; bn.vy = Math.abs(bn.vy || 62); }
-          if (bn.y >= 492) { bn.y = 492; bn.vy = -Math.abs(bn.vy || 62); }
+          if (bn.x <= 48) { bn.x = 48; bn.vx = Math.abs(bn.vx || spd); }
+          if (bn.x >= 672) { bn.x = 672; bn.vx = -Math.abs(bn.vx || spd); }
+          if (bn.y <= 48) { bn.y = 48; bn.vy = Math.abs(bn.vy || spd); }
+          if (bn.y >= 492) { bn.y = 492; bn.vy = -Math.abs(bn.vy || spd); }
         }
         if (bn.ttl <= 0) {
           resolveBonus(bn, true);
@@ -2906,7 +3042,7 @@
 
       ctx.beginPath();
       ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
-      ctx.fillStyle = bn.code === 'stink'
+      ctx.fillStyle = false
         ? 'rgba(30, 41, 59, 0.92)'
         : (bn.invertRing ? '#f8fafc' : 'rgba(15, 23, 42, 0.94)');
       ctx.fill();
@@ -3481,7 +3617,7 @@
         if (Array.isArray(msg.enabledEffects) && msg.enabledEffects.length) {
           enabledEffects = new Set(msg.enabledEffects.filter((c) => ALL_TOGGLABLE_EFFECTS.includes(c)));
         }
-        if (msg.mode) modeSelect.value = msg.mode;
+        if (msg.mode) { modeSelect.value = msg.mode; syncBotsCountOptionsForMode(); }
         if (msg.botLevel) botLevelSelect.value = msg.botLevel;
         if (msg.botsCount !== undefined) botsCountSelect.value = String(Math.min(8, Math.max(2, parseInt(msg.botsCount, 10) || 2)));
         if (msg.duration) durationSelect.value = String(msg.duration);
@@ -4069,8 +4205,17 @@
       if (isHost) broadcastLobbyState();
     });
 
+    modeSelect.addEventListener('change', () => {
+      const prevVal = botsCountSelect.value;
+      const adjustedVal = String(syncBotsCountOptionsForMode());
+      if (modeSelect.value === 'teams' && prevVal !== adjustedVal) {
+        showToast(`⚖️ En Rojo vs Azul los jugadores deben ser pares (${adjustedVal} jugadores)`);
+      }
+    });
+
     [modeSelect, botLevelSelect, botsCountSelect, durationSelect].forEach((el) => {
       el.addEventListener('change', () => {
+        syncBotsCountOptionsForMode();
         renderDynamicGuide();
         if (!matchRunning) {
           buildEntities();
