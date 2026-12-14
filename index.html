@@ -450,6 +450,62 @@
     }
 
     
+    
+    .prob-preset-card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prob-preset-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .prob-preset-title {
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #f8fafc;
+    }
+
+    .prob-preset-select {
+      height: 30px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 0 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .prob-split-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .prob-split-legend {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+
     .rule-toggle-card {
       display: flex;
       align-items: center;
@@ -818,6 +874,38 @@
     const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink', 'dice'];
     let enabledEffects = new Set(ALL_TOGGLABLE_EFFECTS);
     let bulletBounceEnabled = true;
+    const PROBABILITY_PRESETS = {
+      balanced: { label: 'Equilibrada (45% / 35% / 20%)', good: 45, bad: 35, luck: 20 },
+      chaotic:  { label: 'Caótica (30% / 35% / 35%)',     good: 30, bad: 35, luck: 35 },
+      fast:     { label: 'Ofensiva (60% / 25% / 15%)',    good: 60, bad: 25, luck: 15 }
+    };
+    let spawnProbPreset = 'balanced';
+
+    function getEffectiveCategoryProbabilities() {
+      const preset = PROBABILITY_PRESETS[spawnProbPreset] || PROBABILITY_PRESETS.balanced;
+      const activePosPool = POSITIVE_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
+      const activeNegPool = NEGATIVE_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
+      const activeLuckPool = LUCK_BONUS_TYPES.filter((b) => enabledEffects.has(b.code));
+
+      const hasPos = activePosPool.length > 0;
+      const hasNeg = activeNegPool.length > 0;
+      const hasLuck = activeLuckPool.length > 0 && (hasPos || hasNeg);
+
+      let wGood = hasPos ? preset.good : 0;
+      let wBad = hasNeg ? preset.bad : 0;
+      let wLuck = hasLuck ? preset.luck : 0;
+      const total = wGood + wBad + wLuck;
+
+      if (total <= 0) {
+        return { good: 0, bad: 0, luck: 0 };
+      }
+
+      const goodPct = hasPos ? Math.round((wGood / total) * 100) : 0;
+      const badPct = hasNeg ? Math.round((wBad / total) * 100) : 0;
+      const luckPct = hasLuck ? Math.max(0, 100 - goodPct - badPct) : 0;
+
+      return { good: goodPct, bad: badPct, luck: luckPct };
+    }
 
     function isEffectEnabled(code) {
       if (code === 'x8') {
@@ -1287,7 +1375,31 @@
           ? 'ON — Las balas rebotan en las paredes (hasta 4 rebotes)'
           : 'OFF — Las balas se destruyen al tocar una pared';
 
+        const probs = getEffectiveCategoryProbabilities();
+        const presetOptionsHtml = Object.entries(PROBABILITY_PRESETS)
+          .map(([key, cfg]) => `<option value="${key}" ${spawnProbPreset === key ? 'selected' : ''}>${cfg.label}</option>`)
+          .join('');
+        const probDisabledAttr = isHost ? '' : 'disabled';
+
         tabBody = `
+          <div class="prob-preset-card">
+            <div class="prob-preset-header">
+              <span class="prob-preset-title">🎲 Probabilidad de aparición</span>
+              <select id="spawnProbSelect" class="prob-preset-select" ${probDisabledAttr} title="${isHost ? 'Ajustar probabilidad de Ventajas, Sabotajes y Suerte' : 'Solo el anfitrión puede cambiar esta regla'}">
+                ${presetOptionsHtml}
+              </select>
+            </div>
+            <div class="prob-split-bar">
+              <div style="width:${probs.good}%;background:#22c55e;"></div>
+              <div style="width:${probs.bad}%;background:#ef4444;"></div>
+              <div style="width:${probs.luck}%;background:#38bdf8;"></div>
+            </div>
+            <div class="prob-split-legend">
+              <span style="color:#4ade80;">⚡ Ventajas: ${probs.good}%</span>
+              <span style="color:#f87171;">☠️ Sabotajes: ${probs.bad}%</span>
+              <span style="color:#7dd3fc;">🍀 Suerte: ${probs.luck}%</span>
+            </div>
+          </div>
           <div class="rule-toggle-card">
             <div class="rule-toggle-info">
               <span class="rule-toggle-title">🧱 Rebote de balas en paredes</span>
@@ -1322,8 +1434,9 @@
             </div>
           `;
         }).join('');
+        const probsPos = getEffectiveCategoryProbabilities();
         tabBody = `
-          <div style="margin-bottom:6px;color:#93c5fd;">Se gana al completar los 5 disparos (en FFA quien más disparó; en Equipos el último en disparar). Toca cada ventaja para activarla o desactivarla:</div>
+          <div style="margin-bottom:6px;color:#93c5fd;">Probabilidad del segmento: <strong>${probsPos.good}%</strong>. Se gana al completar los 5 disparos (en FFA quien más disparó; en Equipos el último en disparar). Toca cada ventaja para activarla o desactivarla:</div>
           <div class="bonus-pill-list">${posItems}</div>
         `;
       } else if (activeGuideTab === 'neg') {
@@ -1345,8 +1458,9 @@
             </div>
           `;
         }).join('');
+        const probsNeg = getEffectiveCategoryProbabilities();
         tabBody = `
-          <div style="margin-bottom:6px;color:#fca5a5;">Castigo automático (en <strong>FFA</strong> entre los de menos disparos; en <strong>Equipos</strong> entre quienes menos dispararon). Toca cada sabotaje para activarlo o desactivarlo:</div>
+          <div style="margin-bottom:6px;color:#fca5a5;">Probabilidad del segmento: <strong>${probsNeg.bad}%</strong>. Castigo automático (en <strong>FFA</strong> entre los de menos disparos; en <strong>Equipos</strong> entre quienes menos dispararon). Toca cada sabotaje para activarlo o desactivarlo:</div>
           <div class="bonus-pill-list">${negItems}</div>
         `;
       } else {
@@ -1367,8 +1481,9 @@
             </div>
           `;
         }).join('');
+        const probsLuck = getEffectiveCategoryProbabilities();
         tabBody = `
-          <div style="margin-bottom:6px;color:#bae6fd;">Grupo <strong>Suerte</strong> (ítems móviles en el campo). Toca cada tarjeta para activarla o desactivarla:</div>
+          <div style="margin-bottom:6px;color:#bae6fd;">Probabilidad del segmento: <strong>${probsLuck.luck}%</strong>. Grupo <strong>Suerte</strong> (ítems móviles en el campo). Toca cada tarjeta para activarla o desactivarla:</div>
           <div class="bonus-pill-list">${luckItems}</div>
         `;
       }
@@ -1386,6 +1501,20 @@
           toggleEffectInRoom(btn.getAttribute('data-toggle-effect'));
         });
       });
+      const probSelect = dynamicGuideBox.querySelector('#spawnProbSelect');
+      if (probSelect) {
+        probSelect.addEventListener('change', () => {
+          if (!isHost) return;
+          if (PROBABILITY_PRESETS[probSelect.value]) {
+            spawnProbPreset = probSelect.value;
+            renderDynamicGuide();
+            broadcastLobbyState();
+            const p = getEffectiveCategoryProbabilities();
+            showToast(`🎲 Probabilidades: Ventajas ${p.good}% · Sabotajes ${p.bad}% · Suerte ${p.luck}%`);
+          }
+        });
+      }
+
       const bounceSwitch = dynamicGuideBox.querySelector('#bulletBounceSwitch');
       if (bounceSwitch) {
         bounceSwitch.addEventListener('change', () => {
@@ -2254,10 +2383,22 @@
       if (hasLuck) availableBuckets.push('surprise');
       if (!availableBuckets.length) return;
 
+      const presetWeights = PROBABILITY_PRESETS[spawnProbPreset] || PROBABILITY_PRESETS.balanced;
+      const wPos = activePosPool.length ? presetWeights.good : 0;
+      const wNeg = activeNegPool.length ? presetWeights.bad : 0;
+      const wLuck = hasLuck ? presetWeights.luck : 0;
+      const totalWeight = wPos + wNeg + wLuck;
+
       let chosenBucket;
-      const roll = Math.random();
-      if (hasLuck && activePosPool.length && activeNegPool.length) {
-        chosenBucket = roll < 0.42 ? 'positive' : (roll < 0.72 ? 'negative' : 'surprise');
+      if (totalWeight > 0) {
+        const roll = Math.random() * totalWeight;
+        if (roll < wPos) {
+          chosenBucket = 'positive';
+        } else if (roll < wPos + wNeg) {
+          chosenBucket = 'negative';
+        } else {
+          chosenBucket = 'surprise';
+        }
       } else {
         chosenBucket = availableBuckets[Math.floor(Math.random() * availableBuckets.length)];
       }
@@ -3738,6 +3879,9 @@
       }
 
       if (msg.type === 'lobby_state') {
+        if (typeof msg.spawnProbPreset === 'string' && PROBABILITY_PRESETS[msg.spawnProbPreset]) {
+          spawnProbPreset = msg.spawnProbPreset;
+        }
         if (typeof msg.bulletBounceEnabled === 'boolean') {
           bulletBounceEnabled = msg.bulletBounceEnabled;
         }
@@ -3848,6 +3992,7 @@
       if (!isHost) return;
       broadcastToClients({
         type: 'lobby_state',
+        spawnProbPreset,
         bulletBounceEnabled,
         enabledEffects: Array.from(enabledEffects),
         mode: modeSelect.value,
