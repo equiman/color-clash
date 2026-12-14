@@ -598,7 +598,7 @@
 
       <div class="grid-2">
         <div>
-          <label for="botsCountSelect">Jugadores (cupos 2 a 8 · vacíos = bot)</label>
+          <label for="botsCountSelect">Jugadores (vacíos = bot)</label>
           <select id="botsCountSelect">
             <option value="2" selected>2 jugadores</option>
             <option value="3">3 jugadores</option>
@@ -671,8 +671,8 @@
     const CADENCE_BONUS_SHOTS = 5;
 
     const BONUS_EFFECT_META = {
-      x2:       { label: 'Cadencia x2',    icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros (si se combina con x4 sube a x8).' },
-      x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (si se combina con x2 sube a x8).' },
+      x2:       { label: 'Cadencia',       icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros (si se combina con x4 sube a x8).' },
+      x4:       { label: 'Cadencia',       icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (si se combina con x2 sube a x8).' },
       x8:       { label: 'Combo x8',       icon: 'x8',  color: '#f59e0b', desc: 'Combo x2 + x4: multiplica la cadencia a x8 durante 5 tiros.' },
       burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 6 tiros.' },
       shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla al instante (1 solo turno) en el lugar del bonus disparando 8 balas en 360°.' },
@@ -1049,16 +1049,16 @@
         </h3>
         <div class="guide-tabs">
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'rules' ? 'active' : ''}" data-guide-tab="rules">📜 Reglas</button>
-          <button type="button" class="guide-tab-btn ${activeGuideTab === 'pos' ? 'active' : ''}" data-guide-tab="pos">⚡ Bonus +</button>
-          <button type="button" class="guide-tab-btn ${activeGuideTab === 'neg' ? 'active' : ''}" data-guide-tab="neg">⚠️ Bonus -</button>
+          <button type="button" class="guide-tab-btn ${activeGuideTab === 'pos' ? 'active' : ''}" data-guide-tab="pos">⚡ Ventajas</button>
+          <button type="button" class="guide-tab-btn ${activeGuideTab === 'neg' ? 'active' : ''}" data-guide-tab="neg">☠️ Sabotajes</button>
         </div>
       `;
 
       let tabBody = '';
       if (activeGuideTab === 'rules') {
         const modeRule = mode === 'teams'
-          ? '<strong>Modo Equipos (Rojo vs Azul):</strong> Gana el equipo con más territorio. En los <strong>bonus positivos</strong> gana el último jugador que dispare; en los <strong>bonus negativos</strong> se asigna al azar entre los jugadores que menos dispararon al objetivo.'
-          : '<strong>Modo Todos contra todos (FFA):</strong> Cada cañón defiende su color. En los <strong>bonus positivos</strong> gana quien más disparos dio al objetivo; en los <strong>bonus negativos</strong> se asigna al azar entre quienes menos disparos alcanzaron.';
+          ? '<strong>Modo Equipos (Rojo vs Azul):</strong> Gana el equipo con más territorio. En las <strong>ventajas</strong> gana el último jugador que dispare; en los <strong>sabotajes</strong> se asigna al azar entre los jugadores que menos dispararon al objetivo.'
+          : '<strong>Modo Todos contra todos (FFA):</strong> Cada cañón defiende su color. En las <strong>ventajas</strong> gana quien más disparos dio al objetivo; en los <strong>sabotajes</strong> se asigna al azar entre quienes menos disparos alcanzaron.';
 
         tabBody = `
           <div style="display:flex;flex-direction:column;gap:5px;">
@@ -1436,14 +1436,16 @@
     function renderLobbyList() {
       if (!entities.length) return;
       playerListEl.innerHTML = entities.map((e) => {
-        const role = e.isBot ? `Bot (${e.botLevel})` : (e.id === localId ? 'Tú' : 'Jugador');
-        const teamTag = e.team ? ` · ${e.team}` : '';
+        const teamTag = e.team ? ` <span style="color:var(--muted);font-size:0.74rem;">· ${e.team}</span>` : '';
+        const roleTag = !e.isBot
+          ? ` <span style="color:var(--muted);font-size:0.74rem;">(${e.id === localId ? 'Tú' : 'Jugador'})</span>`
+          : '';
         const statusBadge = e.isBot
           ? `<span class="badge-ready">BOT</span>`
           : (e.ready ? `<span class="badge-ready">LISTO</span>` : `<span class="badge-wait">ESPERANDO</span>`);
 
         return `<div class="player-item">
-          <span><span class="dot" style="background:${e.color};"></span><strong>${e.tag}</strong> <span style="color:var(--muted);font-size:0.74rem;">(${role}${teamTag})</span></span>
+          <span><span class="dot" style="background:${e.color};"></span><strong>${e.tag}</strong>${roleTag}${teamTag}</span>
           ${statusBadge}
         </div>`;
       }).join('');
