@@ -677,13 +677,13 @@
       x4:       { label: 'Cadencia',       icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros. Si ya obtuviste x2 antes en la partida, activa Combo x8.' },
       x8:       { label: 'Combo',          icon: 'x8',  color: '#f59e0b', desc: 'Se desbloquea al obtener x2 y x4 en cualquier momento de la partida: multiplica la cadencia a x8 durante 5 tiros.' },
       burst:    { label: 'Ráfaga',         icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 6 tiros.' },
-      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla al instante (1 solo turno) en el lugar del bonus disparando 8 balas en 360°.' },
+      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Dispara 8 balas en 360°. Si ya tenías metralla activa o repetida, acumula hasta x2 (2 turnos de 8 balas = 16 balas giradas).' },
       bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Pinta un radio de 5 bloques y destruye los escudos de los enemigos.' },
       shield:   { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul grueso (2 golpes) y fino punteado al quedarle 1 golpe; absorbe impactos y efectos negativos.' },
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
       slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
       chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      betrayal: { label: 'Traición',       icon: '🕵️',  color: '#10b981', desc: 'Por 5 turnos cambia al bando rival (en Equipos) o adopta el color y bando de quien tenga menos % (en FFA).' }
+      betrayal: { label: 'Traición',       icon: '🕵️',  color: '#111827', desc: 'Por 5 turnos cambia al bando rival (en Equipos) o adopta el color y bando de quien tenga menos % (en FFA).' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -1318,6 +1318,13 @@
           powerMult: 1,
           bonusShotsLeft: 0,
           bonusMode: null, // 'x2' | 'x4' | 'burst' | 'shrapnel'
+          shrapnelVolleysLeft: 0,
+          shrapnelTurnAccum: 0,
+          shrapnelX: null,
+          shrapnelY: null,
+          shrapnelAngleOffset: 0,
+          shrapnelMult: 1,
+          shrapnelCount: 0,
           shieldHits: 0,
           debuffType: null, // 'freeze' | 'slow' | 'chaos'
           debuffTurnsLeft: 0,
@@ -1496,7 +1503,11 @@
       }
       if (me.betrayalTurnsLeft > 0) {
         const meta = BONUS_EFFECT_META.betrayal;
-        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} ${meta.label} (${me.betrayalTurnsLeft} turnos)</div>`);
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color === '#111827' ? '#94a3b8' : meta.color};color:${meta.color === '#111827' ? '#e2e8f0' : meta.color};">${meta.icon} ${meta.label} (${me.betrayalTurnsLeft} turnos)</div>`);
+      }
+      if ((me.shrapnelVolleysLeft || 0) > 0) {
+        const meta = BONUS_EFFECT_META.shrapnel;
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} Metralla x2 (${me.shrapnelVolleysLeft} turno más · 8 balas)</div>`);
       }
       if (me.debuffTurnsLeft > 0 && me.debuffType && BONUS_EFFECT_META[me.debuffType]) {
         const meta = BONUS_EFFECT_META[me.debuffType];
@@ -1719,6 +1730,24 @@
       });
     }
 
+    function fireShrapnelSalvo(target, sx, sy, angleOffset = 0) {
+      const pellets = 8;
+      const speed = 345;
+      for (let i = 0; i < pellets; i++) {
+        const a = angleOffset + (i * Math.PI * 2) / pellets;
+        bullets.push({
+          ownerId: target.id,
+          color: target.color,
+          x: sx + Math.cos(a) * 10,
+          y: sy + Math.sin(a) * 10,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          bouncesLeft: 4
+        });
+      }
+      spawnBurst(sx, sy, target.color, 18);
+    }
+
     function applyEffectToEntity(target, effectCode, sourceLabel, bonusPos = null) {
       if (!target) return;
 
@@ -1764,22 +1793,26 @@
       } else if (effectCode === 'shrapnel') {
         const sx = bonusPos ? bonusPos.x : target.x;
         const sy = bonusPos ? bonusPos.y : target.y;
-        const pellets = 8;
-        const speed = 345;
-        for (let i = 0; i < pellets; i++) {
-          const a = (i * Math.PI * 2) / pellets;
-          bullets.push({
-            ownerId: target.id,
-            color: target.color,
-            x: sx + Math.cos(a) * 10,
-            y: sy + Math.sin(a) * 10,
-            vx: Math.cos(a) * speed,
-            vy: Math.sin(a) * speed,
-            bouncesLeft: 4
-          });
+        const prevShrapnelCount = target.shrapnelCount || 0;
+        const nextShrapnelCount = Math.min(2, prevShrapnelCount + 1);
+        target.shrapnelCount = nextShrapnelCount;
+        target.shrapnelX = sx;
+        target.shrapnelY = sy;
+
+        const baseOffset = target.shrapnelAngleOffset || 0;
+        fireShrapnelSalvo(target, sx, sy, baseOffset);
+        // Rotar 22.5° (Math.PI / 8) para que la siguiente salva no salga en la misma dirección
+        target.shrapnelAngleOffset = baseOffset + Math.PI / 8;
+        target.shrapnelTurnAccum = 0;
+
+        if (nextShrapnelCount >= 2) {
+          // Acumulado x2: 8 balas en este turno + 8 balas giradas en el siguiente turno = 16 balas en 2 turnos
+          target.shrapnelVolleysLeft = 1;
+          showToast(`💥💥 ¡METRALLA x2 de ${target.tag}! 8 balas ahora + 8 giradas el próximo turno (16 total)`, target.color, true);
+        } else {
+          target.shrapnelVolleysLeft = 0;
+          showToast(`💥 ¡METRALLA de ${target.tag} disparó 8 balas en 360°!`, target.color, true);
         }
-        spawnBurst(sx, sy, target.color, 18);
-        showToast(`💥 ¡METRALLA de ${target.tag} disparó 8 balas en 360°!`, target.color, true);
       } else if (effectCode === 'bomb') {
         const bx = bonusPos ? bonusPos.x : target.x;
         const by = bonusPos ? bonusPos.y : target.y;
@@ -2186,6 +2219,21 @@
           }
         }
 
+        // Descontar segundo turno de Metralla x2 (1 turno = 0.48s) con ángulo girado
+        if ((ent.shrapnelVolleysLeft || 0) > 0 && !(ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0)) {
+          ent.shrapnelTurnAccum = (ent.shrapnelTurnAccum || 0) + dt;
+          while (ent.shrapnelTurnAccum >= BASE_SHOT_INTERVAL && ent.shrapnelVolleysLeft > 0) {
+            ent.shrapnelTurnAccum -= BASE_SHOT_INTERVAL;
+            ent.shrapnelVolleysLeft--;
+            const sx = ent.shrapnelX != null ? ent.shrapnelX : ent.x;
+            const sy = ent.shrapnelY != null ? ent.shrapnelY : ent.y;
+            const offset = ent.shrapnelAngleOffset || (Math.PI / 8);
+            fireShrapnelSalvo(ent, sx, sy, offset);
+            ent.shrapnelAngleOffset = offset + Math.PI / 8;
+            showToast(`💥 ¡METRALLA x2 (2.º turno) de ${ent.tag}: 8 balas giradas!`, ent.color, true);
+          }
+        }
+
         // Descontar turnos de penalización (1 turno = 0.48s)
         if (ent.debuffTurnsLeft > 0) {
           ent.debuffTurnAccum += dt;
@@ -2504,15 +2552,16 @@
         const isDisconnected = !!ent.disconnected;
         const isReconnecting = !!ent.reconnecting && !isDisconnected;
         const isSlowOrHit = !isDisconnected && !isReconnecting && ((ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0);
+        const isBlackBetrayal = activeColor === '#111827';
         const barrelFill = isDisconnected
           ? '#475569'
-          : (isReconnecting ? '#fbbf24' : (activeColor || '#ffffff'));
+          : (isReconnecting ? '#fbbf24' : (isBlackBetrayal ? '#111827' : (activeColor || '#ffffff')));
         const bodyFill = isDisconnected
           ? '#1e293b'
           : (isReconnecting ? '#334155' : (activeColor || '#0f172a'));
         const bodyStroke = isDisconnected
           ? '#64748b'
-          : (isReconnecting ? '#fbbf24' : (isSlowOrHit ? '#fecaca' : '#ffffff'));
+          : (isReconnecting ? '#fbbf24' : (isBlackBetrayal ? '#e2e8f0' : (isSlowOrHit ? '#fecaca' : '#ffffff')));
 
         ctx.save();
         if (isDisconnected) {
@@ -2558,7 +2607,9 @@
           ? '#94a3b8'
           : (isReconnecting
             ? '#fde047'
-            : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5')));
+            : (isBlackBetrayal
+              ? '#f8fafc'
+              : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5'))));
         ctx.font = '900 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
