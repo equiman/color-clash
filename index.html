@@ -539,6 +539,7 @@
         <button id="soundToggleBtn" class="btn small secondary" type="button" title="Activar/Silenciar sonido">🔊 Sonido</button>
         <button id="shareBtn" class="btn small secondary hidden" type="button">🔗 Enlace</button>
         <button id="openLobbyBtn" class="btn small secondary" type="button">⚙️ Sala</button>
+        <button id="exitToLobbyBtn" class="btn small secondary hidden" type="button" title="Rendirse y salir a la sala de espera">🚪 Salir</button>
       </div>
     </div>
     <div id="dominanceBar" class="dominance-bar"></div>
@@ -683,7 +684,7 @@
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
       slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
       chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      betrayal: { label: 'Traición',       icon: '🕵️',  color: '#111827', desc: 'Durante 5 turnos no cambia tus conquistas, pero disparas el color del equipo rival (en Equipos) o del que tenga menos % (en FFA).' }
+      betrayal: { label: 'Impostor',       icon: '🕵️',  color: '#111827', desc: 'Durante 5 turnos disparas balas con el color e identidad del rival (en Equipos el color contrario; en FFA con 1 rival el contrario y con más de 1 el de menos % en ese momento), conquistando bloques para ese rival.' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -699,7 +700,7 @@
       { kind: 'bad', code: 'freeze', label: 'CONGELAR (6 turnos)', icon: '❄️', color: BONUS_EFFECT_META.freeze.color },
       { kind: 'bad', code: 'slow', label: 'LENTO (5 turnos)', icon: '🐌', color: BONUS_EFFECT_META.slow.color },
       { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (6 turnos)', icon: '😵‍💫', color: BONUS_EFFECT_META.chaos.color },
-      { kind: 'bad', code: 'betrayal', label: 'TRAICIÓN (5 turnos)', icon: '🕵️', color: BONUS_EFFECT_META.betrayal.color }
+      { kind: 'bad', code: 'betrayal', label: 'IMPOSTOR (5 turnos)', icon: '🕵️', color: BONUS_EFFECT_META.betrayal.color }
     ];
 
     let activeGuideTab = 'rules';
@@ -720,18 +721,28 @@
     const readyBtn = document.getElementById('readyBtn');
     const startMatchBtn = document.getElementById('startMatchBtn');
     const openLobbyBtn = document.getElementById('openLobbyBtn');
+    const exitToLobbyBtn = document.getElementById('exitToLobbyBtn');
 
     function syncTopbarLobbyOrSurrenderButton() {
       if (!openLobbyBtn) return;
+      if (matchRunning) {
+        if (shareBtn) shareBtn.classList.add('hidden');
+      } else if (roomCode) {
+        if (shareBtn) shareBtn.classList.remove('hidden');
+      }
+
       if (matchRunning && !isSpectator) {
         openLobbyBtn.textContent = '🏳️ Rendirse';
         openLobbyBtn.title = 'Rendirse y quedarte como espectador hasta que termine la partida';
+        if (exitToLobbyBtn) exitToLobbyBtn.classList.remove('hidden');
       } else if (matchRunning && isSpectator) {
         openLobbyBtn.textContent = '👁️ Espectador';
         openLobbyBtn.title = 'Estás observando la partida como espectador';
+        if (exitToLobbyBtn) exitToLobbyBtn.classList.remove('hidden');
       } else {
         openLobbyBtn.textContent = '⚙️ Sala';
         openLobbyBtn.title = 'Abrir configuración de sala';
+        if (exitToLobbyBtn) exitToLobbyBtn.classList.add('hidden');
       }
     }
     const shareBtn = document.getElementById('shareBtn');
@@ -907,6 +918,26 @@
       playTone(783.99, 0.28, 'triangle', 0.1, 0.28, 1046.5);
     }
 
+    function playLocalSoundByName(soundName, arg = null) {
+      switch (soundName) {
+        case 'bonus': playBonusEffectSound(arg); break;
+        case 'shield_hit': playShieldHitSound(); break;
+        case 'shield_break': playShieldBreakCrashSound(); break;
+        case 'tower_hit': playTowerHitSound(); break;
+        case 'dice': playDiceRollSound(); break;
+        case 'ten_sec': playTenSecondsAlertSound(); break;
+        case 'tick': playTickTockSound(!!arg); break;
+        case 'match_end': playMatchEndSound(); break;
+      }
+    }
+
+    function emitGameSound(soundName, arg = null) {
+      playLocalSoundByName(soundName, arg);
+      if (isHost) {
+        broadcastToClients({ type: 'sound_event', soundName, arg });
+      }
+    }
+
     soundToggleBtn.addEventListener('click', () => {
       soundEnabled = !soundEnabled;
       saveSoundPreference();
@@ -1043,7 +1074,11 @@
       roomInput.value = code;
       roomCodeText.textContent = code;
       roomBadge.classList.remove('hidden');
-      shareBtn.classList.remove('hidden');
+      if (matchRunning) {
+        shareBtn.classList.add('hidden');
+      } else {
+        shareBtn.classList.remove('hidden');
+      }
     }
 
     async function copyRoomShareInfo() {
@@ -1332,6 +1367,7 @@
       const roster = [{ id: localId, tag: localTag, isBot: false, botLevel: null, ready: localReady }];
 
       remotePlayers.forEach((rp) => {
+        rp.midMatchSpectator = false;
         if (roster.length < MAX_PLAYERS) {
           roster.push({ id: rp.id, tag: rp.tag, isBot: false, botLevel: null, ready: !!rp.ready });
         }
@@ -1520,31 +1556,64 @@
       return false;
     }
 
-    function surrenderMatch() {
-      if (!matchRunning || isSpectator) return;
+    function surrenderMatch(leaveToLobby = false) {
+      if (!matchRunning) return;
       ensureAudioContext();
+      const me = entities.find((e) => e.id === localId);
+      const isMidMatchObserver = !me;
+      const wasAlreadySurrendered = isMidMatchObserver || isSpectator || !!(me && me.surrendered);
+
+      if (!wasAlreadySurrendered) {
+        if (me) {
+          me.surrendered = true;
+          me.cadenceMult = 0;
+          me.bonusShotsLeft = 0;
+        }
+        if (isHost) {
+          showToast(
+            leaveToLobby
+              ? `🚪 ${me ? me.tag : 'Anfitrión'} se rindió y volvió a la sala`
+              : `🏳️ ${me ? me.tag : 'Anfitrión'} se rindió — ahora es espectador`,
+            me ? me.color : null,
+            true
+          );
+          if (checkAllHumansSurrendered()) return;
+          broadcastMatchState(false);
+        } else {
+          sendToHost({
+            type: 'client_surrender',
+            id: localId,
+            tag: sanitizeInitials(initialsInput.value),
+            leftToLobby: leaveToLobby
+          });
+        }
+      }
+
+      if (leaveToLobby) {
+        matchRunning = false;
+        isSpectator = false;
+        postMatchActive = false;
+        victoryBanner.classList.add('hidden');
+        timerBadge.classList.remove('urgent');
+        timerBadge.classList.add('hidden');
+        syncTopbarLobbyOrSurrenderButton();
+        renderLobbyList();
+        renderDynamicGuide();
+        evaluateLobbyStartReadiness();
+        lobbyOverlay.classList.remove('hidden');
+        renderActiveEffectsDock();
+        if (!wasAlreadySurrendered) {
+          showToast('🚪 Te rendiste y volviste a la sala de espera');
+        } else {
+          showToast('🚪 Volviste a la sala de espera');
+        }
+        return;
+      }
+
       isSpectator = true;
       syncTopbarLobbyOrSurrenderButton();
       renderActiveEffectsDock();
-
-      if (isSpectator) return;
-      const me = entities.find((e) => e.id === localId);
-      if (me && !me.surrendered) {
-        me.surrendered = true;
-        me.cadenceMult = 0;
-        me.bonusShotsLeft = 0;
-      }
-
-      if (isHost) {
-        showToast(`🏳️ ${me ? me.tag : 'Anfitrión'} se rindió — ahora es espectador`, me ? me.color : null, true);
-        if (checkAllHumansSurrendered()) return;
-        broadcastMatchState(false);
-      } else {
-        sendToHost({
-          type: 'client_surrender',
-          id: localId,
-          tag: sanitizeInitials(initialsInput.value)
-        });
+      if (!isHost) {
         showToast('🏳️ Te rendiste — quedaste como espectador hasta que acabe la partida');
       }
     }
@@ -1557,6 +1626,13 @@
 
       // Limpiar de la sala de espera a quienes quedaron desconectados al terminar la partida
       if (isHost) {
+        let hadMidMatchObservers = false;
+        remotePlayers.forEach((rp) => {
+          if (rp.midMatchSpectator) {
+            rp.midMatchSpectator = false;
+            hadMidMatchObservers = true;
+          }
+        });
         let removedAny = false;
         entities.forEach((e) => {
           if (!e.isBot && e.id !== localId && (e.disconnected || e.botTakeover)) {
@@ -1564,7 +1640,7 @@
             removedAny = true;
           }
         });
-        if (removedAny) {
+        if (removedAny || hadMidMatchObservers) {
           buildEntities();
         }
         broadcastLobbyState();
@@ -1617,7 +1693,11 @@
         return;
       }
       if (isSpectator) {
-        activeEffectsDock.innerHTML = `<div class="active-effect-chip" style="border-color:#94a3b8;color:#e2e8f0;">👁️ Modo espectador · Esperando fin de partida</div>`;
+        const me = entities.find((e) => e.id === localId);
+        const label = me && me.surrendered
+          ? '👁️ Modo espectador · Esperando fin de partida'
+          : '👁️ Observador · Jugará en la próxima partida';
+        activeEffectsDock.innerHTML = `<div class="active-effect-chip" style="border-color:#94a3b8;color:#e2e8f0;">${label}</div>`;
         return;
       }
       const me = entities.find((e) => e.id === localId);
@@ -1870,11 +1950,17 @@
     function fireShrapnelSalvo(target, sx, sy, angleOffset = 0) {
       const pellets = 8;
       const speed = 345;
+      const isBetraying = (target.betrayalTurnsLeft || 0) > 0;
+      const disguised = isBetraying ? getBetrayalDisguiseEntity(target) : null;
+      const shotColor = disguised ? disguised.color : target.color;
+      const effectiveOwnerId = disguised ? disguised.id : target.id;
       for (let i = 0; i < pellets; i++) {
         const a = angleOffset + (i * Math.PI * 2) / pellets;
         bullets.push({
-          ownerId: target.id,
-          color: target.color,
+          ownerId: effectiveOwnerId,
+          realShooterId: target.id,
+          color: shotColor,
+          betrayalShot: isBetraying,
           x: sx + Math.cos(a) * 10,
           y: sy + Math.sin(a) * 10,
           vx: Math.cos(a) * speed,
@@ -1882,7 +1968,7 @@
           bouncesLeft: 4
         });
       }
-      spawnBurst(sx, sy, target.color, 18);
+      spawnBurst(sx, sy, shotColor, 18);
     }
 
     function applyEffectToEntity(target, effectCode, sourceLabel, bonusPos = null) {
@@ -1893,17 +1979,17 @@
         if (target.shieldHits > 0) {
           target.shieldHits = Math.max(0, target.shieldHits - 1);
           if (target.shieldHits === 0) {
-            playShieldBreakCrashSound();
+            emitGameSound('shield_break');
             showToast(`💥 ¡Escudo de ${target.tag} roto al bloquear ${effectCode.toUpperCase()}!`, target.color, true);
           } else {
-            playShieldHitSound();
+            emitGameSound('shield_hit');
             showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/${SHIELD_MAX_HITS})`, target.color, true);
           }
           return;
         }
       }
 
-      playBonusEffectSound(effectCode);
+      emitGameSound('bonus', effectCode);
 
       if (effectCode === 'x2' || effectCode === 'x4') {
         if (effectCode === 'x2') target.hadX2 = true;
@@ -1968,7 +2054,7 @@
           }
         });
         if (strippedCount > 0) {
-          playShieldBreakCrashSound();
+          emitGameSound('shield_break');
           showToast(`💣 ¡BOMBA de ${target.tag} rompió ${strippedCount} escudo(s) enemigo(s)!`, target.color, true);
         } else {
           showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`, target.color, true);
@@ -2007,16 +2093,17 @@
         target.betrayalTurnsLeft = BETRAYAL_TURNS;
         target.betrayalTurnAccum = 0;
 
-        const shotColor = getBetrayalShotColor(target);
+        const disguisedEnt = getBetrayalDisguiseEntity(target);
+        const shotColor = disguisedEnt ? disguisedEnt.color : (homeTeam === 'RED' ? '#3b82f6' : '#ef4444');
         if (modeSelect.value === 'teams' || homeTeam) {
           const rivalLabel = homeTeam === 'RED' ? 'AZUL' : 'ROJO';
-          showToast(`🕵️ ¡TRAICIÓN! ${target.tag} dispara color ${rivalLabel} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
+          showToast(`🕵️ ¡IMPOSTOR! ${target.tag} dispara ${rivalLabel} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
         } else {
-          const counts = computeTerritoryCounts();
-          const others = entities.filter((e) => e.id !== target.id && !e.disconnected);
-          const trailing = others.length ? others.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0))[0] : null;
-          const label = trailing ? `${trailing.tag} (menos %)` : 'rival con menos %';
-          showToast(`🕵️ ¡TRAICIÓN! ${target.tag} dispara color de ${label} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
+          const activeRivals = entities.filter((e) => e.id !== target.id && !e.disconnected && !e.surrendered);
+          const label = disguisedEnt
+            ? (activeRivals.length === 1 ? `${disguisedEnt.tag}` : `${disguisedEnt.tag} (menos %)`)
+            : 'rival';
+          showToast(`🕵️ ¡IMPOSTOR! ${target.tag} dispara color de ${label} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
         }
       }
     }
@@ -2080,13 +2167,13 @@
 
         if (isGood) {
           if (nobodyShot) return;
-          playDiceRollSound();
+          emitGameSound('dice');
           const winner = pickPositiveBonusWinner(bonus);
           const picked = goodPool[Math.floor(Math.random() * goodPool.length)];
           showToast(`🎁 REGALO de ${winner ? winner.tag : '???'} → ¡SUERTE!`, winner ? winner.color : null, true);
           setTimeout(() => applyEffectToEntity(winner, picked, 'REGALO 🎁', { x: bonus.x, y: bonus.y }), 140);
         } else {
-          playDiceRollSound();
+          emitGameSound('dice');
           const victim = nobodyShot
             ? entities[Math.floor(Math.random() * entities.length)]
             : pickRandomLeastActiveEntity(bonus);
@@ -2097,17 +2184,35 @@
       }
     }
 
-    function getBetrayalShotColor(ent) {
+    function getBetrayalDisguiseEntity(ent) {
       if (!ent || (ent.betrayalTurnsLeft || 0) <= 0) return null;
       const homeTeam = ent.homeTeam || ent.team || null;
+      const counts = computeTerritoryCounts();
+
+      if (modeSelect.value === 'teams' || homeTeam) {
+        const rivalTeam = homeTeam === 'RED' ? 'BLUE' : 'RED';
+        const rivals = entities.filter((e) => e.id !== ent.id && e.team === rivalTeam && !e.surrendered);
+        if (!rivals.length) return null;
+        rivals.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
+        return rivals[0];
+      }
+
+      const candidates = entities.filter((e) => e.id !== ent.id && !e.disconnected && !e.surrendered);
+      if (!candidates.length) return null;
+      if (candidates.length === 1) return candidates[0];
+      // Si hay más de 1 contrincante en FFA, elige dinámicamente en ese momento al que tenga menos %
+      candidates.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
+      return candidates[0];
+    }
+
+    function getBetrayalShotColor(ent) {
+      const disguised = getBetrayalDisguiseEntity(ent);
+      if (disguised) return disguised.color;
+      const homeTeam = ent && (ent.homeTeam || ent.team);
       if (modeSelect.value === 'teams' || homeTeam) {
         return homeTeam === 'RED' ? '#3b82f6' : '#ef4444';
       }
-      const counts = computeTerritoryCounts();
-      const candidates = entities.filter((e) => e.id !== ent.id && !e.disconnected);
-      if (!candidates.length) return ent.color;
-      candidates.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
-      return candidates[0].color;
+      return ent ? ent.color : '#ffffff';
     }
 
     function getEntityShotColor(ent) {
@@ -2119,10 +2224,13 @@
 
     function spawnSingleBullet(ent, ang) {
       const speed = 345;
-      const shotColor = getEntityShotColor(ent);
       const isBetraying = (ent.betrayalTurnsLeft || 0) > 0;
+      const disguised = isBetraying ? getBetrayalDisguiseEntity(ent) : null;
+      const shotColor = disguised ? disguised.color : getEntityShotColor(ent);
+      const effectiveOwnerId = disguised ? disguised.id : ent.id;
       bullets.push({
-        ownerId: ent.id,
+        ownerId: effectiveOwnerId,
+        realShooterId: ent.id,
         color: shotColor,
         betrayalShot: isBetraying,
         x: ent.x + Math.cos(ang) * 24,
@@ -2264,7 +2372,7 @@
 
       if (!tenSecAlertTriggered && matchTimeLeft <= 10.0 && matchTimeLeft > 0) {
         tenSecAlertTriggered = true;
-        playTenSecondsAlertSound();
+        emitGameSound('ten_sec');
         showToast('⏱️ ¡Quedan 10 segundos!');
       }
 
@@ -2272,7 +2380,7 @@
         timerBadge.classList.add('urgent');
         if (ceilSec !== lastWholeSecond) {
           lastWholeSecond = ceilSec;
-          playTickTockSound(tickToggle);
+          emitGameSound('tick', tickToggle);
           tickToggle = !tickToggle;
         }
       } else {
@@ -2287,7 +2395,7 @@
         particles = [];
         syncTopbarLobbyOrSurrenderButton();
         timerBadge.classList.remove('urgent');
-        playMatchEndSound();
+        emitGameSound('match_end');
         const summary = buildVictorySummary();
         postMatchActive = true;
         postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
@@ -2349,7 +2457,7 @@
               ent.team = ent.homeTeam || null;
               ent.color = ent.homeColor || ent.color;
               ent.betrayalTargetId = null;
-              showToast(`🕵️ ${ent.tag} termina su traición`, ent.color, true);
+              showToast(`🕵️ ${ent.tag} deja de ser impostor`, ent.color, true);
             }
           }
         }
@@ -2458,6 +2566,7 @@
         let hitTower = false;
         for (let k = 0; k < entities.length; k++) {
           const targetTower = entities[k];
+          if (targetTower.id === (b.realShooterId || b.ownerId)) continue;
           if (targetTower.id === b.ownerId) continue;
           if (!b.betrayalShot && shooter && shooter.team && targetTower.team === shooter.team) continue;
 
@@ -2465,11 +2574,11 @@
             if (targetTower.shieldHits > 0) {
               targetTower.shieldHits = Math.max(0, targetTower.shieldHits - 1);
               if (targetTower.shieldHits === 0) {
-                playShieldBreakCrashSound();
+                emitGameSound('shield_break');
                 spawnBurst(targetTower.x, targetTower.y, '#93c5fd', 18);
                 showToast(`💥 ¡Escudo de ${targetTower.tag} destruido!`);
               } else {
-                playShieldHitSound();
+                emitGameSound('shield_hit');
                 spawnBurst(b.x, b.y, '#60a5fa', 8);
               }
             } else {
@@ -2492,8 +2601,8 @@
                 targetTower.debuffTurnAccum = 0;
                 targetTower.shieldHits = SHIELD_MAX_HITS;
                 targetTower.hurtFlashTimer = 0.22;
-                playBonusEffectSound('freeze');
-                playBonusEffectSound('shield');
+                emitGameSound('bonus', 'freeze');
+                emitGameSound('bonus', 'shield');
                 spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.freeze.color, 16);
                 spawnBurst(targetTower.x, targetTower.y, '#60a5fa', 12);
 
@@ -2513,7 +2622,7 @@
                   targetTower.debuffTurnAccum = 0;
                 }
                 targetTower.hurtFlashTimer = 0.16;
-                playTowerHitSound();
+                emitGameSound('tower_hit');
                 spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.slow.color, 10);
               }
             }
@@ -2630,11 +2739,11 @@
 
       bullets.forEach((b) => {
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
+        ctx.arc(b.x, b.y, b.betrayalShot ? 6.2 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = b.betrayalShot ? (b.color || '#ffffff') : '#ffffff';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#0f172a';
+        ctx.strokeStyle = b.betrayalShot ? '#ffffff' : '#0f172a';
         ctx.stroke();
       });
 
@@ -2793,6 +2902,12 @@
         me.aimY = Math.max(0, Math.min(540, y));
       }
     }
+
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evtName) => {
+      document.addEventListener(evtName, () => {
+        ensureAudioContext();
+      }, { passive: true });
+    });
 
     canvas.addEventListener('pointerdown', (e) => {
       ensureAudioContext();
@@ -2979,6 +3094,25 @@
             if (conn) conn._playerId = pid;
             connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
             broadcastMatchState(false, pid);
+          } else {
+            // Jugador nuevo conectándose en plena batalla: entra solo como observador hasta la próxima partida
+            const isFirstJoinMidMatch = !remotePlayers.has(pid);
+            const prevRp = remotePlayers.get(pid);
+            remotePlayers.set(pid, {
+              id: pid,
+              tag: cleanTag,
+              ready: typeof msg.ready === 'boolean' ? msg.ready : (prevRp ? !!prevRp.ready : false),
+              aimX: 360,
+              aimY: 270,
+              midMatchSpectator: true,
+              lastSeenAt: performance.now()
+            });
+            if (conn) conn._playerId = pid;
+            connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
+            if (isFirstJoinMidMatch) {
+              showToast(`👁️ ${cleanTag} entró como observador (jugará en la próxima partida)`, null, true);
+            }
+            broadcastMatchState(postMatchActive, pid, postMatchActive ? lastVictorySummary : null);
           }
           return;
         }
@@ -3010,11 +3144,17 @@
           ent.cadenceMult = 0;
           ent.bonusShotsLeft = 0;
         }
-        showToast(`🏳️ ${ent ? ent.tag : sanitizeInitials(msg.tag)} se rindió — espectador`, ent ? ent.color : null, true);
+        const statusTxt = msg.leftToLobby ? 'se rindió y volvió a la sala' : 'se rindió — espectador';
+        showToast(`🏳️ ${ent ? ent.tag : sanitizeInitials(msg.tag)} ${statusTxt}`, ent ? ent.color : null, true);
         if (!checkAllHumansSurrendered()) {
           broadcastMatchState(false);
         }
       } else if (msg.type === 'client_input') {
+        const existingRp = remotePlayers.get(pid);
+        if (existingRp && existingRp.midMatchSpectator) {
+          existingRp.lastSeenAt = performance.now();
+          return;
+        }
         const ent = markRemotePlayerAliveInMatch(pid, msg.tag);
         const rp = remotePlayers.get(pid);
         if (rp) {
@@ -3053,6 +3193,11 @@
         return;
       }
 
+      if (msg.type === 'sound_event') {
+        playLocalSoundByName(msg.soundName, msg.arg);
+        return;
+      }
+
       if (msg.type === 'toast_msg') {
         applyToastVisuals(msg.msg, msg.accentColor || null);
         return;
@@ -3088,11 +3233,15 @@
       } else if (msg.type === 'match_state') {
         const wasRunning = matchRunning;
         matchRunning = !!msg.matchRunning;
+        let enteredAsMidMatchObserver = false;
         if (!matchRunning) {
           isSpectator = false;
         } else {
           const meInMsg = Array.isArray(msg.entities) ? msg.entities.find((e) => e.id === localId) : null;
-          if (meInMsg && meInMsg.surrendered) {
+          if (!meInMsg) {
+            if (!isSpectator) enteredAsMidMatchObserver = true;
+            isSpectator = true;
+          } else if (meInMsg.surrendered) {
             isSpectator = true;
           }
         }
@@ -3132,6 +3281,9 @@
           victoryBanner.classList.add('hidden');
           lobbyOverlay.classList.add('hidden');
           playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
+          if (enteredAsMidMatchObserver) {
+            showToast('👁️ Partida en curso — entraste como observador hasta la próxima partida');
+          }
         }
         if (msg.ended && !postMatchActive) {
           postMatchActive = true;
@@ -3139,7 +3291,6 @@
           const summary = msg.victorySummary || buildVictorySummary();
           showVictoryInArena(summary, postMatchTimeLeft);
           renderActiveEffectsDock();
-          playMatchEndSound();
         }
         renderDominanceBar();
         renderActiveEffectsDock();
@@ -3601,9 +3752,19 @@
       startMatchFromHost();
     });
 
+    if (exitToLobbyBtn) {
+      exitToLobbyBtn.addEventListener('click', () => {
+        if (matchRunning) {
+          surrenderMatch(true);
+        } else {
+          lobbyOverlay.classList.remove('hidden');
+        }
+      });
+    }
+
     openLobbyBtn.addEventListener('click', () => {
       if (matchRunning && !isSpectator) {
-        surrenderMatch();
+        surrenderMatch(false);
         return;
       }
       matchRunning = false;
