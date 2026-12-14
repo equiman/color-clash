@@ -913,10 +913,14 @@
     let roomCode = '';
     let localId = (() => {
       try {
-        const existing = sessionStorage.getItem('cc_tab_player_id');
-        if (existing) return existing;
+        const existing = sessionStorage.getItem('cc_tab_player_id') || localStorage.getItem('cc_persistent_player_id');
+        if (existing) {
+          sessionStorage.setItem('cc_tab_player_id', existing);
+          return existing;
+        }
         const created = 'p_' + Math.random().toString(36).slice(2, 8);
         sessionStorage.setItem('cc_tab_player_id', created);
+        localStorage.setItem('cc_persistent_player_id', created);
         return created;
       } catch (_) {
         return 'p_' + Math.random().toString(36).slice(2, 8);
@@ -934,7 +938,6 @@
     let particles = [];
 
     const POST_MATCH_DISPLAY_SECONDS = 30;
-    const DISCONNECT_GRACE_TURNS = 10;
 
     let matchRunning = false;
     let postMatchActive = false;
@@ -1344,9 +1347,7 @@
           betrayalTargetId: null,
           activeBonusColor: null,
           botThinkTimer: Math.random() * 0.25,
-          reconnecting: false,
-          disconnectTurnsLeft: 0,
-          disconnectTurnAccum: 0,
+          botTakeover: false,
           disconnected: false
         };
       });
@@ -1392,7 +1393,7 @@
           tag: e.tag,
           color: e.color,
           pct: Math.round(((counts[e.id] || 0) / totalCells) * 100),
-          disconnected: !!e.disconnected
+          disconnected: !!(e.disconnected || e.botTakeover)
         }))
         .sort((a, b) => b.pct - a.pct);
 
@@ -1434,7 +1435,7 @@
       if (isHost) {
         let removedAny = false;
         entities.forEach((e) => {
-          if (!e.isBot && e.id !== localId && e.disconnected) {
+          if (!e.isBot && e.id !== localId && (e.disconnected || e.botTakeover)) {
             remotePlayers.delete(e.id);
             removedAny = true;
           }
@@ -1614,7 +1615,7 @@
     }
 
     function updateCadence(ent) {
-      if (ent.disconnected || ent.reconnecting) {
+      if (ent.disconnected && !ent.botTakeover) {
         ent.cadenceMult = 0.0;
         return;
       }
@@ -2175,49 +2176,19 @@
           ent.consecutiveHitsByAttacker = null;
         }
 
-        // Supervisar conexión de jugadores humanos remotos durante la partida
-        if (!ent.isBot && ent.id !== localId && !ent.disconnected) {
+        // Supervisar conexión de jugadores humanos remotos durante la partida:
+        // Si se desconecta, un bot lo cubre de inmediato sin esperar turnos.
+        if (!ent.isBot && ent.id !== localId) {
           const rp = remotePlayers.get(ent.id);
           const msSinceSeen = rp && rp.lastSeenAt ? (nowMs - rp.lastSeenAt) : 99999;
 
-          if ((!rp || msSinceSeen > 2200) && !ent.reconnecting) {
-            ent.reconnecting = true;
-            ent.disconnectTurnsLeft = DISCONNECT_GRACE_TURNS;
-            ent.disconnectTurnAccum = 0;
-            showToast(`⚠️ ${ent.tag} perdió conexión (${DISCONNECT_GRACE_TURNS} turnos para volver)`);
+          if ((!rp || msSinceSeen > 2200) && !ent.botTakeover) {
+            ent.botTakeover = true;
+            ent.disconnected = true;
+            ent.botLevel = botLevelSelect.value || 'tactical';
+            ent.botThinkTimer = 0.05;
+            showToast(`🤖 ${ent.tag} se desconectó — un bot lo cubre mientras vuelve`);
           }
-
-          if (ent.reconnecting) {
-            ent.disconnectTurnAccum += dt;
-            while (ent.disconnectTurnAccum >= BASE_SHOT_INTERVAL && ent.disconnectTurnsLeft > 0) {
-              ent.disconnectTurnAccum -= BASE_SHOT_INTERVAL;
-              ent.disconnectTurnsLeft--;
-            }
-
-            if (ent.disconnectTurnsLeft <= 0) {
-              // Se cayó por completo: se desactiva la torreta en 0 sin reubicar ni repartir su terreno
-              ent.reconnecting = false;
-              ent.disconnected = true;
-              ent.baseCadence = 0.0;
-              ent.cadenceMult = 0.0;
-              ent.bonusShotsLeft = 0;
-              ent.bonusMode = null;
-              ent.debuffTurnsLeft = 0;
-              ent.debuffType = null;
-              showToast(`📡✕ ${ent.tag} se desconectó (torreta desactivada)`);
-            }
-          }
-        }
-
-        if (ent.disconnected) {
-          ent.baseCadence = 0.0;
-          ent.cadenceMult = 0.0;
-          return;
-        }
-
-        if (ent.reconnecting) {
-          ent.cadenceMult = 0.0;
-          return;
         }
 
         // La cadencia base siempre es 1.0; el ralentizado (por bonus o impacto directo) la baja a 0.5 durante 5 turnos
@@ -2271,7 +2242,7 @@
           return;
         }
 
-        if (ent.isBot) {
+        if (ent.isBot || ent.botTakeover) {
           updateBot(ent, dt);
         }
 
@@ -2568,19 +2539,19 @@
           activeColor = BONUS_EFFECT_META[ent.bonusMode].color;
         }
 
-        const isDisconnected = !!ent.disconnected;
-        const isReconnecting = !!ent.reconnecting && !isDisconnected;
-        const isSlowOrHit = !isDisconnected && !isReconnecting && ((ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0);
+        const isBotCovering = !!ent.botTakeover;
+        const isDisconnected = !!ent.disconnected && !isBotCovering;
+        const isSlowOrHit = !isDisconnected && ((ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0);
         const isBlackBetrayal = activeColor === '#111827';
         const barrelFill = isDisconnected
           ? '#475569'
-          : (isReconnecting ? '#fbbf24' : (isBlackBetrayal ? '#111827' : (activeColor || '#ffffff')));
+          : (isBlackBetrayal ? '#111827' : (activeColor || '#ffffff'));
         const bodyFill = isDisconnected
           ? '#1e293b'
-          : (isReconnecting ? '#334155' : (activeColor || '#0f172a'));
+          : (activeColor || '#0f172a');
         const bodyStroke = isDisconnected
           ? '#64748b'
-          : (isReconnecting ? '#fbbf24' : (isBlackBetrayal ? '#e2e8f0' : (isSlowOrHit ? '#fecaca' : '#ffffff')));
+          : (isBotCovering ? '#38bdf8' : (isBlackBetrayal ? '#e2e8f0' : (isSlowOrHit ? '#fecaca' : '#ffffff')));
 
         ctx.save();
         if (isDisconnected) {
@@ -2606,7 +2577,7 @@
         ctx.fillStyle = bodyFill;
         ctx.fill();
         ctx.lineWidth = 3;
-        if (isDisconnected || isReconnecting) {
+        if (isDisconnected || isBotCovering) {
           ctx.setLineDash([4, 3]);
         }
         ctx.strokeStyle = bodyStroke;
@@ -2614,27 +2585,23 @@
         ctx.setLineDash([]);
         ctx.restore();
 
-        // Cadencia DENTRO del cañón: 0 cuando se cayó por completo, cuenta de turnos si reconecta, o cadencia normal
+        // Cadencia DENTRO del cañón
         const cadValue = isDisconnected
           ? '0'
-          : (isReconnecting
-            ? String(Math.max(1, ent.disconnectTurnsLeft || 0))
-            : (Number.isInteger(ent.cadenceMult)
-              ? String(ent.cadenceMult)
-              : ent.cadenceMult.toFixed(1)));
+          : (Number.isInteger(ent.cadenceMult)
+            ? String(ent.cadenceMult)
+            : ent.cadenceMult.toFixed(1));
         ctx.fillStyle = isDisconnected
           ? '#94a3b8'
-          : (isReconnecting
-            ? '#fde047'
-            : (isBlackBetrayal
-              ? '#f8fafc'
-              : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5'))));
+          : (isBlackBetrayal
+            ? '#f8fafc'
+            : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5')));
         ctx.font = '900 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(cadValue, ent.x, ent.y + 0.5);
 
-        // Iniciales arriba del cañón + indicador si perdió conexión o está offline
+        // Iniciales arriba del cañón + indicador si un bot lo está cubriendo
         ctx.textBaseline = 'alphabetic';
         if (isDisconnected) {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -2642,12 +2609,12 @@
           ctx.fillStyle = '#94a3b8';
           ctx.font = 'bold 9.5px system-ui, sans-serif';
           ctx.fillText(`📡✕ ${ent.tag}`, ent.x, ent.y - 25);
-        } else if (isReconnecting) {
-          ctx.fillStyle = 'rgba(120, 53, 15, 0.92)';
+        } else if (isBotCovering) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
           ctx.fillRect(ent.x - 28, ent.y - 36, 56, 15);
-          ctx.fillStyle = '#fde047';
+          ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 9.5px system-ui, sans-serif';
-          ctx.fillText(`🔄 ${ent.tag}`, ent.x, ent.y - 25);
+          ctx.fillText(`🤖 ${ent.tag}`, ent.x, ent.y - 25);
         } else {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
           ctx.fillRect(ent.x - 20, ent.y - 35, 40, 14);
@@ -2799,18 +2766,47 @@
       postToLocalBus(msg);
     }
 
-    function markRemotePlayerAliveInMatch(pid) {
+    function resolveReconnectingEntity(pid, tagRaw) {
+      let ent = entities.find((e) => !e.isBot && e.id === pid);
+      if (!ent && tagRaw) {
+        const cleanTag = sanitizeInitials(tagRaw);
+        // Si recargó el navegador con nuevo ID, recuperar su usuario offline por sus iniciales
+        // (nunca tomar un bot puro de la partida)
+        ent = entities.find((e) => !e.isBot && e.id !== localId && (e.botTakeover || e.disconnected) && e.tag === cleanTag);
+        if (ent && ent.id !== pid) {
+          const oldId = ent.id;
+          ent.id = pid;
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              if (grid[r][c] === oldId) grid[r][c] = pid;
+            }
+          }
+          bullets.forEach((b) => { if (b.ownerId === oldId) b.ownerId = pid; });
+          bonuses.forEach((bn) => {
+            if (bn.hitsByEntity && bn.hitsByEntity[oldId] !== undefined) {
+              bn.hitsByEntity[pid] = (bn.hitsByEntity[pid] || 0) + bn.hitsByEntity[oldId];
+              delete bn.hitsByEntity[oldId];
+            }
+            if (bn.lastShooterId === oldId) bn.lastShooterId = pid;
+          });
+          remotePlayers.delete(oldId);
+        }
+      }
+      return ent || null;
+    }
+
+    function markRemotePlayerAliveInMatch(pid, tagRaw = null) {
+      const ent = resolveReconnectingEntity(pid, tagRaw);
       const rp = remotePlayers.get(pid);
       if (rp) {
         rp.lastSeenAt = performance.now();
       }
-      const ent = entities.find((e) => e.id === pid);
-      if (ent && ent.reconnecting && !ent.disconnected) {
-        ent.reconnecting = false;
-        ent.disconnectTurnsLeft = 0;
-        ent.disconnectTurnAccum = 0;
-        showToast(`✅ ${ent.tag} recuperó la conexión`);
+      if (ent && (ent.botTakeover || ent.disconnected)) {
+        ent.botTakeover = false;
+        ent.disconnected = false;
+        showToast(`✅ ${ent.tag} volvió y recuperó su usuario`);
       }
+      return ent;
     }
 
     function handleIncomingHostMessage(msg, conn, fallbackId) {
@@ -2818,6 +2814,25 @@
       if (!pid) return;
 
       if (msg.type === 'client_hello' || msg.type === 'client_ping') {
+        const cleanTag = sanitizeInitials(msg.tag);
+        if (matchRunning || postMatchActive) {
+          const matchedEnt = markRemotePlayerAliveInMatch(pid, cleanTag);
+          if (matchedEnt) {
+            remotePlayers.set(pid, {
+              id: pid,
+              tag: matchedEnt.tag,
+              ready: true,
+              aimX: matchedEnt.aimX,
+              aimY: matchedEnt.aimY,
+              lastSeenAt: performance.now()
+            });
+            if (conn) conn._playerId = pid;
+            connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
+            broadcastMatchState(false, pid);
+          }
+          return;
+        }
+
         const isNew = !remotePlayers.has(pid);
         const prev = remotePlayers.get(pid);
         remotePlayers.set(pid, {
@@ -2831,33 +2846,22 @@
         if (conn) conn._playerId = pid;
         connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
 
-        if (!matchRunning && !postMatchActive) {
-          buildEntities();
-          broadcastLobbyState();
-        } else {
-          markRemotePlayerAliveInMatch(pid);
-          broadcastMatchState(false, pid);
-        }
-        if (isNew && !matchRunning && !postMatchActive) {
+        buildEntities();
+        broadcastLobbyState();
+        if (isNew) {
           showToast(`👋 ${sanitizeInitials(msg.tag)} entró a la sala`);
         }
       } else if (msg.type === 'client_input') {
+        const ent = markRemotePlayerAliveInMatch(pid, msg.tag);
         const rp = remotePlayers.get(pid);
         if (rp) {
           rp.aimX = msg.aimX;
           rp.aimY = msg.aimY;
           rp.lastSeenAt = performance.now();
         }
-        const ent = entities.find((e) => e.id === pid);
-        if (ent && !ent.disconnected) {
+        if (ent) {
           ent.aimX = msg.aimX;
           ent.aimY = msg.aimY;
-          if (ent.reconnecting) {
-            ent.reconnecting = false;
-            ent.disconnectTurnsLeft = 0;
-            ent.disconnectTurnAccum = 0;
-            showToast(`✅ ${ent.tag} recuperó la conexión`);
-          }
         }
       }
     }
@@ -3007,6 +3011,7 @@
       sendToHost({
         type: 'client_input',
         id: localId,
+        tag: sanitizeInitials(initialsInput.value),
         aimX: me.aimX,
         aimY: me.aimY
       });
