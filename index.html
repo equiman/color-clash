@@ -534,6 +534,7 @@
     const CELL_H = 540 / ROWS;
     const MAX_PLAYERS = 8;
     const MAX_BONUSES = 2;
+    const SHIELD_MAX_HITS = 2;
     const BOMB_RADIUS_BLOCKS = 5;
     const BOMB_RADIUS_PX = BOMB_RADIUS_BLOCKS * CELL_W;
     const STORAGE_KEY_INITIALS = 'color_clash_player_initials';
@@ -558,10 +559,10 @@
       x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (se acumula con x2).' },
       burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 5 tiros.' },
       shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla al instante (1 solo turno) en el lugar del bonus disparando 8 balas en 360°.' },
-      bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Explota en el bonus pintando un radio de 5 bloques de tu color.' },
-      shield:   { label: 'Escudo (5)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul de 5 golpes de grosor; bloquea ataques y restaura cadencia < 1.' },
+      bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Pinta un radio de 5 bloques y destruye los escudos de los enemigos.' },
+      shield:   { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul de grosor 2 (máx. 2, no acumulable); cada impacto baja -1 hasta romperse.' },
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 5 turnos.' },
-      slow:     { label: 'Lento',          icon: '🐌',  color: '#f43f5e', desc: 'Reduce la cadencia a la mitad durante 5 turnos.' },
+      slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos con el mismo color rojo y sombra que un impacto directo.' },
       chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 5 turnos.' }
     };
 
@@ -571,7 +572,7 @@
       { kind: 'good', code: 'burst', label: 'RÁFAGA +3 (5 tiros)', icon: '+3', color: BONUS_EFFECT_META.burst.color },
       { kind: 'good', code: 'shrapnel', label: 'METRALLA 360° (8 balas)', icon: '💥', color: BONUS_EFFECT_META.shrapnel.color },
       { kind: 'good', code: 'bomb', label: 'BOMBA EN ZONA', icon: '💣', color: BONUS_EFFECT_META.bomb.color },
-      { kind: 'good', code: 'shield', label: 'ESCUDO (5 golpes)', icon: '🛡️', color: BONUS_EFFECT_META.shield.color }
+      { kind: 'good', code: 'shield', label: 'ESCUDO (2 golpes)', icon: '🛡️', color: BONUS_EFFECT_META.shield.color }
     ];
 
     const NEGATIVE_BONUS_TYPES = [
@@ -780,7 +781,17 @@
     let clientConns = new Map();
     let isHost = true;
     let roomCode = '';
-    let localId = 'p_' + Math.random().toString(36).slice(2, 8);
+    let localId = (() => {
+      try {
+        const existing = sessionStorage.getItem('cc_tab_player_id');
+        if (existing) return existing;
+        const created = 'p_' + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem('cc_tab_player_id', created);
+        return created;
+      } catch (_) {
+        return 'p_' + Math.random().toString(36).slice(2, 8);
+      }
+    })();
     let localReady = false;
     let hasJoinedOrHostedRoom = false;
     let remotePlayers = new Map(); // id -> { id, tag, ready, aimX, aimY }
@@ -906,8 +917,8 @@
         tabBody = `
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div>${modeRule}</div>
-            <div>🎯 <strong>Cañones y cadencia:</strong> Cada impacto rival baja <strong>-0.1</strong> la cadencia (mín. 0) y tras una breve pausa se recupera gradualmente hacia 1.</div>
-            <div>🔄 <strong>Rebotes y activación:</strong> Las balas rebotan en los bordes. Todos los bonus requieren <strong>5 disparos</strong> para activarse.</div>
+            <div>🎯 <strong>Impactos y ralentizado:</strong> Un impacto directo de bala rival (sin escudo) baja la cadencia a <strong>0.5</strong> durante <strong>5 turnos</strong> (mismo color y duración que el bonus Lento).</div>
+            <div>🔄 <strong>Bonus (máx. 10s):</strong> El borde muestra el <strong>% de colores</strong> que disparan. Se activa al llegar al <strong>100%</strong> (5 tiros) o al vencer los 10s con el jugador de mayor %. Si nadie dispara: los buenos no los gana nadie y los malos se asignan al azar.</div>
             <div>🎁 <strong>Bonus tipo regalo (🎲):</strong> Es una caja sorpresa con <strong>50% de suerte</strong> (otorga un bonus positivo al ganador) y <strong>50% de trampa</strong> (asigna un castigo negativo al que menos disparó).</div>
           </div>
         `;
@@ -1221,7 +1232,7 @@
       const chips = [];
       if (me.shieldHits > 0) {
         const meta = BONUS_EFFECT_META.shield;
-        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} Escudo (${me.shieldHits}/5)</div>`);
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} Escudo (${me.shieldHits}/${SHIELD_MAX_HITS})</div>`);
       }
       if (me.bonusShotsLeft > 0 && me.bonusMode && BONUS_EFFECT_META[me.bonusMode]) {
         const meta = BONUS_EFFECT_META[me.bonusMode];
@@ -1414,14 +1425,14 @@
         hitsNeeded: 5, // Todos los bonus se activan con 5 disparos
         hitsByEntity,
         lastShooterId: null,
-        ttl: 20
+        ttl: 10
       });
     }
 
     function applyEffectToEntity(target, effectCode, sourceLabel, bonusPos = null) {
       if (!target) return;
 
-      // Si recibe efecto negativo y tiene escudo, bloquea consumiendo 1 golpe de escudo
+      // Si recibe efecto negativo y tiene escudo, bloquea consumiendo -1 golpe de escudo
       if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos') {
         if (target.shieldHits > 0) {
           target.shieldHits = Math.max(0, target.shieldHits - 1);
@@ -1430,7 +1441,7 @@
             showToast(`💥 ¡Escudo de ${target.tag} roto al bloquear ${effectCode.toUpperCase()}!`);
           } else {
             playShieldHitSound();
-            showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/5)`);
+            showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/${SHIELD_MAX_HITS})`);
           }
           return;
         }
@@ -1479,13 +1490,33 @@
         const by = bonusPos ? bonusPos.y : target.y;
         paintRadius(bx, by, BOMB_RADIUS_PX, target.id, true);
         spawnBurst(bx, by, target.color, 32);
-        showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`);
-      } else if (effectCode === 'shield') {
-        target.shieldHits = 5;
-        if (target.baseCadence < 1.0) {
-          target.baseCadence = 1.0;
+
+        // La explosión quita los escudos a todos los enemigos que lo tengan
+        let strippedCount = 0;
+        entities.forEach((other) => {
+          if (other.id === target.id) return;
+          if (target.team && other.team === target.team) return;
+          if (other.shieldHits > 0) {
+            other.shieldHits = 0;
+            strippedCount++;
+            spawnBurst(other.x, other.y, '#93c5fd', 14);
+          }
+        });
+        if (strippedCount > 0) {
+          playShieldBreakCrashSound();
+          showToast(`💣 ¡BOMBA de ${target.tag} rompió ${strippedCount} escudo(s) enemigo(s)!`);
+        } else {
+          showToast(`💣 ¡BOMBA de ${target.tag} explotó (radio ${BOMB_RADIUS_BLOCKS})!`);
         }
-        showToast(`🛡️ ${target.tag} activó ESCUDO (5 golpes · cadencia 1.0)`);
+      } else if (effectCode === 'shield') {
+        // No es acumulable: sube máximo a 2
+        target.shieldHits = SHIELD_MAX_HITS;
+        target.baseCadence = 1.0;
+        if (target.debuffType === 'slow') {
+          target.debuffType = null;
+          target.debuffTurnsLeft = 0;
+        }
+        showToast(`🛡️ ${target.tag} activó ESCUDO (${SHIELD_MAX_HITS} golpes)`);
       } else if (effectCode === 'freeze') {
         target.debuffType = 'freeze';
         target.debuffTurnsLeft = 5;
@@ -1517,50 +1548,62 @@
     }
 
     function pickPositiveBonusWinner(bonus) {
-      const isTeamsMode = modeSelect.value === 'teams';
-      const lastShooter = bonus.lastShooterId
-        ? entities.find((e) => e.id === bonus.lastShooterId)
-        : null;
+      // Si nadie disparó al bonus, ninguno lo gana
+      if (!bonus || bonus.hitsCount <= 0) return null;
 
-      if (isTeamsMode && lastShooter) {
-        return lastShooter;
-      }
-
-      let maxHits = -1;
+      let maxHits = 0;
       entities.forEach((e) => {
         const h = bonus.hitsByEntity[e.id] || 0;
         if (h > maxHits) maxHits = h;
       });
+      if (maxHits <= 0) return null;
+
       const tiedTop = entities.filter((e) => (bonus.hitsByEntity[e.id] || 0) === maxHits);
-      if (!tiedTop.length) return lastShooter || entities[0];
+      if (!tiedTop.length) return null;
       return tiedTop[Math.floor(Math.random() * tiedTop.length)];
     }
 
-    function resolveBonus(bonus) {
+    function resolveBonus(bonus, expiredByTime = false) {
       const idx = bonuses.findIndex((b) => b.id === bonus.id);
       if (idx !== -1) bonuses.splice(idx, 1);
 
       if (!entities.length) return;
 
+      const nobodyShot = bonus.hitsCount <= 0;
+
       if (bonus.category === 'positive') {
+        if (nobodyShot) {
+          // Si son buenos y nadie le dispara, ninguno lo gana
+          return;
+        }
         const winner = pickPositiveBonusWinner(bonus);
-        applyEffectToEntity(winner, bonus.code, bonus.label, { x: bonus.x, y: bonus.y });
+        if (winner) {
+          applyEffectToEntity(winner, bonus.code, bonus.label, { x: bonus.x, y: bonus.y });
+        }
       } else if (bonus.category === 'negative') {
-        const leastActive = pickRandomLeastActiveEntity(bonus);
-        applyEffectToEntity(leastActive, bonus.code, 'MENOS DISPAROS', { x: bonus.x, y: bonus.y });
+        // Si nadie le dispara, aleatorio entre todos; si dispararon, entre quienes menos % tienen
+        const target = nobodyShot
+          ? entities[Math.floor(Math.random() * entities.length)]
+          : pickRandomLeastActiveEntity(bonus);
+        const reason = nobodyShot ? 'SIN DISPAROS (AZAR)' : 'MENOS %';
+        applyEffectToEntity(target, bonus.code, reason, { x: bonus.x, y: bonus.y });
       } else {
         const goodPool = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'];
         const badPool = ['freeze', 'slow', 'chaos'];
         const isGood = Math.random() < 0.5;
-        playDiceRollSound();
 
         if (isGood) {
+          if (nobodyShot) return;
+          playDiceRollSound();
           const winner = pickPositiveBonusWinner(bonus);
           const picked = goodPool[Math.floor(Math.random() * goodPool.length)];
           showToast(`🎁 REGALO de ${winner ? winner.tag : '???'} → ¡SUERTE!`);
           setTimeout(() => applyEffectToEntity(winner, picked, 'REGALO 🎁', { x: bonus.x, y: bonus.y }), 140);
         } else {
-          const victim = pickRandomLeastActiveEntity(bonus);
+          playDiceRollSound();
+          const victim = nobodyShot
+            ? entities[Math.floor(Math.random() * entities.length)]
+            : pickRandomLeastActiveEntity(bonus);
           const picked = badPool[Math.floor(Math.random() * badPool.length)];
           showToast(`🎁 REGALO → ¡TRAMPA para ${victim ? victim.tag : '???'}!`);
           setTimeout(() => applyEffectToEntity(victim, picked, 'TRAMPA 🎁', { x: bonus.x, y: bonus.y }), 140);
@@ -1747,27 +1790,8 @@
           ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
         }
 
-        ent.timeSinceLastHit += dt;
-        // Si hay cobertura de color en el camino frontal, se corta la racha de impactos continuos
-        if (hasFrontColorCover(ent) && ent.continuousHitStreak > 0) {
-          ent.continuousHitStreak = 0;
-        }
-
-        // Si lo están impactando de forma continua, se retrasa la recuperación
-        const dynamicWait = Math.min(4.2, 0.85 + ent.continuousHitStreak * 0.45);
-        if (ent.hurtRecoveryDelay > 0) {
-          ent.hurtRecoveryDelay = Math.max(0, ent.hurtRecoveryDelay - dt);
-        } else if (ent.baseCadence < 1.0 && ent.timeSinceLastHit >= dynamicWait) {
-          // Recuperación exponencialmente más rápida mientras no lo impactan, pero nunca instantánea
-          const idleDuration = Math.max(0, ent.timeSinceLastHit - dynamicWait);
-          const expRate = Math.min(4.8, 0.55 + Math.pow(idleDuration, 1.6) * 0.65);
-          const deficit = 1.0 - ent.baseCadence;
-          const step = deficit * (1 - Math.exp(-expRate * dt));
-          ent.baseCadence = Math.min(1.0, Number((ent.baseCadence + step).toFixed(3)));
-          if (1.0 - ent.baseCadence < 0.015) {
-            ent.baseCadence = 1.0;
-          }
-        }
+        // La cadencia base siempre es 1.0; el ralentizado (por bonus o impacto directo) la baja a 0.5 durante 5 turnos
+        ent.baseCadence = 1.0;
 
         // Descontar turnos de penalización (1 turno = 0.48s)
         if (ent.debuffTurnsLeft > 0) {
@@ -1807,10 +1831,13 @@
         }
       });
 
-      bonuses.forEach((bn) => {
+      for (let i = bonuses.length - 1; i >= 0; i--) {
+        const bn = bonuses[i];
         bn.ttl -= dt;
-      });
-      bonuses = bonuses.filter((bn) => bn.ttl > 0);
+        if (bn.ttl <= 0) {
+          resolveBonus(bn, true);
+        }
+      }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
@@ -1870,23 +1897,15 @@
                 spawnBurst(b.x, b.y, '#60a5fa', 8);
               }
             } else {
-              const defendedByFrontColor = hasFrontColorCover(targetTower);
-              if (defendedByFrontColor) {
-                // La defensa de color al frente corta los impactos continuos y reduce el castigo
-                targetTower.continuousHitStreak = 0;
-                targetTower.baseCadence = Math.max(0.0, Number((targetTower.baseCadence - 0.05).toFixed(2)));
-                targetTower.hurtFlashTimer = 0.14;
-                targetTower.hurtRecoveryDelay = 0.55;
-                spawnBurst(b.x, b.y, targetTower.color, 8);
-              } else {
-                targetTower.continuousHitStreak = Math.min(10, targetTower.continuousHitStreak + 1);
-                targetTower.timeSinceLastHit = 0;
-                targetTower.baseCadence = Math.max(0.0, Number((targetTower.baseCadence - 0.1).toFixed(2)));
-                targetTower.hurtFlashTimer = 0.22;
-                targetTower.hurtRecoveryDelay = Math.min(3.6, 0.9 + targetTower.continuousHitStreak * 0.35);
-                playTowerHitSound();
-                spawnBurst(targetTower.x, targetTower.y, '#ef4444', 10);
+              // Impacto directo: baja la cadencia a 0.5 (igual que el bonus Lento) durante 5 turnos y con el mismo color
+              if (targetTower.debuffType !== 'freeze' || targetTower.debuffTurnsLeft <= 0) {
+                targetTower.debuffType = 'slow';
+                targetTower.debuffTurnsLeft = 5;
+                targetTower.debuffTurnAccum = 0;
               }
+              targetTower.hurtFlashTimer = 0.16;
+              playTowerHitSound();
+              spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.slow.color, 10);
             }
             bullets.splice(i, 1);
             hitTower = true;
@@ -1926,26 +1945,33 @@
     }
 
     function drawBonusRing(bn) {
-      const progress = Math.min(1, bn.hitsCount / bn.hitsNeeded);
       const startAngle = -Math.PI / 2;
-      const endAngle = startAngle + progress * Math.PI * 2;
 
       ctx.beginPath();
       ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
       ctx.fillStyle = bn.invertRing ? '#f8fafc' : 'rgba(15, 23, 42, 0.94)';
       ctx.fill();
 
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = bn.invertRing ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.2)';
+      // Anillo base neutro
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = bn.invertRing ? 'rgba(15, 23, 42, 0.22)' : 'rgba(255, 255, 255, 0.16)';
       ctx.stroke();
 
-      if (progress > 0) {
+      // Borde de % acumulado por color de cada jugador que le dispara
+      let cursorAngle = startAngle;
+      const needed = Math.max(1, bn.hitsNeeded);
+      entities.forEach((ent) => {
+        const hits = (bn.hitsByEntity && bn.hitsByEntity[ent.id]) || 0;
+        if (hits <= 0) return;
+        const share = Math.min(1, hits / needed);
+        const sweep = share * Math.PI * 2;
         ctx.beginPath();
-        ctx.arc(bn.x, bn.y, bn.radius, startAngle, endAngle);
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = bn.invertRing ? '#dc2626' : bn.color;
+        ctx.arc(bn.x, bn.y, bn.radius, cursorAngle, cursorAngle + sweep);
+        ctx.lineWidth = 5.5;
+        ctx.strokeStyle = ent.color;
         ctx.stroke();
-      }
+        cursorAngle += sweep;
+      });
 
       ctx.fillStyle = bn.invertRing ? '#0f172a' : '#ffffff';
       ctx.font = 'bold 14px system-ui, sans-serif';
@@ -1953,9 +1979,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(bn.icon, bn.x, bn.y - 1);
 
-      ctx.font = 'bold 9px system-ui, sans-serif';
-      ctx.fillStyle = bn.invertRing ? '#991b1b' : '#cbd5e1';
-      ctx.fillText(`${bn.hitsCount}/${bn.hitsNeeded}`, bn.x, bn.y + bn.radius + 9);
+
     }
 
     function drawGame() {
@@ -2026,10 +2050,16 @@
           activeColor = BONUS_EFFECT_META[ent.bonusMode].color;
         }
 
-        const isHurt = ent.hurtFlashTimer > 0;
-        const barrelFill = isHurt ? '#ef4444' : (activeColor || '#ffffff');
-        const bodyFill = isHurt ? '#dc2626' : (activeColor || '#0f172a');
-        const bodyStroke = isHurt ? '#fecaca' : '#ffffff';
+        const isSlowOrHit = (ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0;
+        const barrelFill = activeColor || '#ffffff';
+        const bodyFill = activeColor || '#0f172a';
+        const bodyStroke = isSlowOrHit ? '#fecaca' : '#ffffff';
+
+        ctx.save();
+        if (isSlowOrHit) {
+          ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
+          ctx.shadowBlur = 16;
+        }
 
         // Tubo del cañón
         ctx.save();
@@ -2049,6 +2079,7 @@
         ctx.lineWidth = 3;
         ctx.strokeStyle = bodyStroke;
         ctx.stroke();
+        ctx.restore();
 
         // Cadencia DENTRO del cañón con número claro
         const cadValue = Number.isInteger(ent.cadenceMult)
@@ -2519,7 +2550,7 @@
           connBadge.textContent = `🔄 Buscando sala ${code} (${reconnectAttempts})...`;
           connectDialHostOnOpenPeer(code);
         }
-      }, 3200);
+      }, 5000);
 
       conn.on('open', () => {
         opened = true;
@@ -2698,6 +2729,31 @@
       drawGame();
       requestAnimationFrame(loop);
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        lastFrameTime = performance.now();
+        if (isHost) {
+          if (peer && peer.disconnected && !peer.destroyed) {
+            try { peer.reconnect(); } catch (_) {}
+          }
+          if (!matchRunning) {
+            broadcastLobbyState();
+          } else {
+            broadcastMatchState(false);
+          }
+        } else if (clientRoomId) {
+          if (peer && peer.disconnected && !peer.destroyed) {
+            try { peer.reconnect(); } catch (_) {}
+          }
+          if (hostConn && hostConn.open) {
+            sendClientHelloOrReady();
+          } else {
+            connectDialHostOnOpenPeer(clientRoomId);
+          }
+        }
+      }
+    });
 
     initQueryAndStorage();
     buildEntities();
