@@ -2263,8 +2263,12 @@
         const col = Math.min(COLS - 1, Math.max(0, Math.floor(b.x / CELL_W)));
         const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
         const cellOwner = grid[row][col];
+        const cellOwnerEnt = cellOwner ? entities.find((e) => e.id === cellOwner) : null;
+        const isFriendlyCell = cellOwner === b.ownerId || (
+          shooter && shooter.team && cellOwnerEnt && cellOwnerEnt.team === shooter.team
+        );
 
-        if (cellOwner !== b.ownerId) {
+        if (!isFriendlyCell) {
           grid[row][col] = b.ownerId;
           spawnBurst(b.x, b.y, b.color, 7);
           bullets.splice(i, 1);
