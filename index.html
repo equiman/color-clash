@@ -449,6 +449,89 @@
       border-color: #38bdf8;
     }
 
+    
+    .rule-toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+    }
+
+    .rule-toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .rule-toggle-title {
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #f8fafc;
+    }
+
+    .rule-toggle-sub {
+      font-size: 0.69rem;
+      color: #94a3b8;
+    }
+
+    .io-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .io-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .io-slider {
+      position: absolute;
+      inset: 0;
+      background: #334155;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .io-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #f8fafc;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.18s ease;
+    }
+
+    .io-switch input:checked + .io-slider {
+      background: #22c55e;
+      border-color: #4ade80;
+    }
+
+    .io-switch input:checked + .io-slider::before {
+      transform: translateX(22px);
+    }
+
+    .io-switch input:disabled + .io-slider {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .bonus-pill-list {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -734,6 +817,7 @@
 
     const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink', 'dice'];
     let enabledEffects = new Set(ALL_TOGGLABLE_EFFECTS);
+    let bulletBounceEnabled = true;
 
     function isEffectEnabled(code) {
       if (code === 'x8') {
@@ -1197,7 +1281,23 @@
           ? '<strong>Modo Equipos (Rojo vs Azul):</strong> Solo permite cantidad <strong>par</strong> de jugadores. Gana el equipo con más territorio. En las <strong>ventajas</strong> gana el último jugador que dispare; en los <strong>sabotajes</strong> se asigna al azar entre los jugadores que menos dispararon al objetivo.'
           : '<strong>Modo Todos contra todos (FFA):</strong> Permite cantidades <strong>pares e impares</strong> y cada cañón defiende su color. En las <strong>ventajas</strong> gana quien más disparos dio al objetivo; en los <strong>sabotajes</strong> se asigna al azar entre quienes menos disparos alcanzaron.';
 
+        const bounceDisabledAttr = isHost ? '' : 'disabled';
+        const bounceCheckedAttr = bulletBounceEnabled ? 'checked' : '';
+        const bounceStatusText = bulletBounceEnabled
+          ? 'ON — Las balas rebotan en las paredes (hasta 4 rebotes)'
+          : 'OFF — Las balas se destruyen al tocar una pared';
+
         tabBody = `
+          <div class="rule-toggle-card">
+            <div class="rule-toggle-info">
+              <span class="rule-toggle-title">🧱 Rebote de balas en paredes</span>
+              <span class="rule-toggle-sub" id="bounceRuleStatus">${bounceStatusText}</span>
+            </div>
+            <label class="io-switch" title="${isHost ? 'Activar o desactivar rebote en paredes' : 'Solo el anfitrión puede cambiar esta regla'}">
+              <input id="bulletBounceSwitch" type="checkbox" ${bounceCheckedAttr} ${bounceDisabledAttr} />
+              <span class="io-slider"></span>
+            </label>
+          </div>
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div>${modeRule}</div>
             <div>🎯 <strong>Impactos seguidos a torreta:</strong> Golpes 1 al 4 aplican <strong>Lento (0.5)</strong> por <strong>5 turnos</strong> (reinicia cuenta, no acumula). Al <strong>5.º golpe seguido</strong> congela al rival (<strong>0.0</strong> por <strong>6 turnos</strong>) y le otorga <strong>Escudo (2 golpes)</strong>, mientras que al agresor también lo congela (<strong>0.0</strong> por <strong>6 turnos</strong>) <strong>sin escudo</strong>.</div>
@@ -1269,7 +1369,7 @@
         }).join('');
         tabBody = `
           <div style="margin-bottom:6px;color:#bae6fd;">Grupo <strong>Suerte</strong> (ítems móviles en el campo). Toca cada tarjeta para activarla o desactivarla:</div>
-          <div class="bonus-pill-list" style="grid-template-columns: 1fr;">${luckItems}</div>
+          <div class="bonus-pill-list">${luckItems}</div>
         `;
       }
 
@@ -1286,6 +1386,20 @@
           toggleEffectInRoom(btn.getAttribute('data-toggle-effect'));
         });
       });
+      const bounceSwitch = dynamicGuideBox.querySelector('#bulletBounceSwitch');
+      if (bounceSwitch) {
+        bounceSwitch.addEventListener('change', () => {
+          if (!isHost) return;
+          bulletBounceEnabled = !!bounceSwitch.checked;
+          renderDynamicGuide();
+          broadcastLobbyState();
+          showToast(
+            bulletBounceEnabled
+              ? '🧱 Rebote en paredes: ON'
+              : '🧱 Rebote en paredes: OFF'
+          );
+        });
+      }
     }
 
     let joinAttemptTimer = null;
@@ -2884,17 +2998,27 @@
         b.x += b.vx * dt;
         b.y += b.vy * dt;
 
-        let bounced = false;
-        if (b.x <= 6) { b.x = 6; b.vx = Math.abs(b.vx); bounced = true; }
-        if (b.x >= 714) { b.x = 714; b.vx = -Math.abs(b.vx); bounced = true; }
-        if (b.y <= 6) { b.y = 6; b.vy = Math.abs(b.vy); bounced = true; }
-        if (b.y >= 534) { b.y = 534; b.vy = -Math.abs(b.vy); bounced = true; }
-
-        if (bounced) {
-          b.bouncesLeft--;
-          if (b.bouncesLeft < 0) {
+        const hitWall = b.x <= 6 || b.x >= 714 || b.y <= 6 || b.y >= 534;
+        if (hitWall) {
+          if (!bulletBounceEnabled) {
+            const clampedX = Math.max(6, Math.min(714, b.x));
+            const clampedY = Math.max(6, Math.min(534, b.y));
+            spawnBurst(clampedX, clampedY, b.color, 6);
             bullets.splice(i, 1);
             continue;
+          }
+          let bounced = false;
+          if (b.x <= 6) { b.x = 6; b.vx = Math.abs(b.vx); bounced = true; }
+          if (b.x >= 714) { b.x = 714; b.vx = -Math.abs(b.vx); bounced = true; }
+          if (b.y <= 6) { b.y = 6; b.vy = Math.abs(b.vy); bounced = true; }
+          if (b.y >= 534) { b.y = 534; b.vy = -Math.abs(b.vy); bounced = true; }
+
+          if (bounced) {
+            b.bouncesLeft--;
+            if (b.bouncesLeft < 0) {
+              bullets.splice(i, 1);
+              continue;
+            }
           }
         }
 
@@ -3614,6 +3738,9 @@
       }
 
       if (msg.type === 'lobby_state') {
+        if (typeof msg.bulletBounceEnabled === 'boolean') {
+          bulletBounceEnabled = msg.bulletBounceEnabled;
+        }
         if (Array.isArray(msg.enabledEffects) && msg.enabledEffects.length) {
           enabledEffects = new Set(msg.enabledEffects.filter((c) => ALL_TOGGLABLE_EFFECTS.includes(c)));
         }
@@ -3721,6 +3848,7 @@
       if (!isHost) return;
       broadcastToClients({
         type: 'lobby_state',
+        bulletBounceEnabled,
         enabledEffects: Array.from(enabledEffects),
         mode: modeSelect.value,
         botLevel: botLevelSelect.value,
