@@ -13,7 +13,7 @@
       --text: #eef2ff;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --border: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.14);
     }
 
     * {
@@ -78,7 +78,6 @@
       color: #fecaca;
     }
 
-    /* Barra unificada del 100% */
     .dominance-bar {
       width: 100%;
       height: 24px;
@@ -111,17 +110,22 @@
       border: none;
       border-radius: 10px;
       padding: 8px 12px;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 0.85rem;
       cursor: pointer;
-      transition: transform 0.08s ease;
+      transition: transform 0.08s ease, opacity 0.15s ease;
     }
 
     .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn.secondary {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
+    }
+    .btn.ready-on {
+      background: #22c55e;
+      color: #052e16;
     }
     .btn.small {
       padding: 5px 9px;
@@ -132,50 +136,52 @@
     .lobby-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(8, 12, 22, 0.88);
+      background: rgba(8, 12, 22, 0.9);
       backdrop-filter: blur(6px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 14px;
+      padding: 12px;
       z-index: 30;
       overflow-y: auto;
     }
 
     .lobby-card {
       width: 100%;
-      max-width: 480px;
+      max-width: 560px;
+      max-height: 94dvh;
+      overflow-y: auto;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 18px;
+      padding: 16px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
 
     h1 {
       margin: 0 0 4px;
-      font-size: 1.35rem;
+      font-size: 1.3rem;
     }
 
     .subtitle {
-      margin: 0 0 14px;
+      margin: 0 0 12px;
       color: var(--muted);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
     }
 
     .field-row {
       display: flex;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       align-items: flex-end;
     }
 
     label {
       display: block;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--muted);
       margin-bottom: 4px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     input[type="text"], select {
@@ -184,8 +190,8 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 0.9rem;
+      padding: 8px 10px;
+      font-size: 0.88rem;
       outline: none;
     }
 
@@ -196,7 +202,7 @@
     }
 
     .icon-btn {
-      padding: 9px 10px;
+      padding: 8px 10px;
       font-size: 0.88rem;
       border-radius: 10px;
       flex-shrink: 0;
@@ -206,16 +212,16 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .player-list {
-      background: rgba(0, 0, 0, 0.22);
+      background: rgba(0, 0, 0, 0.25);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px;
-      margin-bottom: 14px;
-      max-height: 165px;
+      padding: 8px;
+      margin-bottom: 10px;
+      max-height: 150px;
       overflow-y: auto;
     }
 
@@ -224,8 +230,9 @@
       justify-content: space-between;
       align-items: center;
       padding: 5px 6px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      font-size: 0.84rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.82rem;
+      gap: 6px;
     }
 
     .player-item:last-child { border-bottom: none; }
@@ -238,13 +245,60 @@
       margin-right: 6px;
     }
 
+    .badge-ready {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+
+    .badge-wait {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .guide-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.76rem;
+      line-height: 1.42;
+      color: #dbeafe;
+    }
+
+    .guide-box h3 {
+      margin: 0 0 6px;
+      font-size: 0.82rem;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 10px;
+      margin-top: 6px;
+    }
+
     .actions {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
     }
 
-    .actions .btn { flex: 1; }
+    .actions .btn { flex: 1; min-width: 110px; }
 
     .arena-wrap {
       position: relative;
@@ -272,7 +326,7 @@
       left: 50%;
       transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       color: var(--text);
       padding: 7px 14px;
       border-radius: 999px;
@@ -295,11 +349,12 @@
       <div class="brand">
         <span>🎨 COLOR CLASH</span>
         <span id="roomBadge" class="pill hidden">Sala: <strong id="roomCodeText">------</strong></span>
+        <span id="connBadge" class="pill hidden">Local</span>
         <span id="timerBadge" class="pill hidden">⏱️ <strong id="timerText">02:00</strong></span>
       </div>
       <div style="display:flex; gap:6px;">
         <button id="soundToggleBtn" class="btn small secondary" type="button" title="Activar/Silenciar sonido">🔊 Sonido</button>
-        <button id="shareBtn" class="btn small secondary hidden" type="button">🔗 Copiar enlace</button>
+        <button id="shareBtn" class="btn small secondary hidden" type="button">🔗 Enlace</button>
         <button id="openLobbyBtn" class="btn small secondary" type="button">⚙️ Sala</button>
       </div>
     </div>
@@ -315,19 +370,19 @@
   <div id="lobbyOverlay" class="lobby-overlay">
     <div class="lobby-card">
       <h1>🎨 Color Clash</h1>
-      <p class="subtitle">Conquista territorio, apunta con clic/toque y disputa bonus hasta 8 jugadores.</p>
+      <p class="subtitle">Conquista el tablero, ataca torres rivales y disputa bonus (mínimo 2 participantes).</p>
 
       <div class="field-row">
         <div style="flex: 0.85;">
           <label for="initialsInput">Tus iniciales (2 a 4 letras)</label>
-          <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="CAMI" />
+          <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="ABC" />
         </div>
         <div style="flex: 1.15;">
-          <label for="roomInput">Código de sala (6 dígitos)</label>
+          <label for="roomInput">Código de sala (6 alfanumérico)</label>
           <div style="display:flex; gap:6px; align-items:center;">
-            <input id="roomInput" type="text" maxlength="6" placeholder="123456" inputmode="numeric" style="letter-spacing:2px;font-weight:800;" />
-            <button id="randomRoomBtn" class="btn secondary icon-btn" type="button" title="Generar nuevo código">🎲</button>
-            <button id="copyRoomBtn" class="btn secondary icon-btn" type="button" title="Copiar código / enlace de sala">📋</button>
+            <input id="roomInput" type="text" maxlength="6" placeholder="A9K4M2" style="letter-spacing:2px;font-weight:800;text-transform:uppercase;" />
+            <button id="randomRoomBtn" class="btn secondary icon-btn" type="button" title="Generar código único">🎲</button>
+            <button id="copyRoomBtn" class="btn secondary icon-btn" type="button" title="Copiar código y enlace">📋</button>
           </div>
         </div>
       </div>
@@ -343,20 +398,21 @@
         <div>
           <label for="botLevelSelect">Nivel de bots</label>
           <select id="botLevelSelect">
-            <option value="novice">🟢 Novato (Relax)</option>
-            <option value="tactical" selected>🟡 Táctico (Equilibrado)</option>
-            <option value="nightmare">🔴 Pesadilla (Pro)</option>
+            <option value="novice">🟢 Novato</option>
+            <option value="tactical" selected>🟡 Táctico</option>
+            <option value="nightmare">🔴 Pesadilla</option>
           </select>
         </div>
       </div>
 
       <div class="grid-2">
         <div>
-          <label for="botsCountSelect">Bots a completar</label>
+          <label for="botsCountSelect">Bots en sala (mín. 2 en total)</label>
           <select id="botsCountSelect">
-            <option value="0">0 bots</option>
+            <option value="0">0 bots (solo con humanos)</option>
+            <option value="1" selected>1 bot</option>
             <option value="2">2 bots</option>
-            <option value="3" selected>3 bots</option>
+            <option value="3">3 bots</option>
             <option value="5">5 bots</option>
             <option value="7">7 bots</option>
           </select>
@@ -371,22 +427,27 @@
         </div>
       </div>
 
-      <label>Jugadores en la sala</label>
-      <div id="playerList" class="player-list">
-        <div class="player-item"><span style="color:var(--muted);">Crea o únete a una sala para ver participantes.</span></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <label style="margin:0;">Sala de espera (<span id="lobbyCountText">2</span>/8)</label>
+        <span id="lobbyCountdownText" style="font-size:0.75rem; font-weight:800; color:#38bdf8;"></span>
       </div>
+      <div id="playerList" class="player-list"></div>
+
+      <div id="dynamicGuideBox" class="guide-box"></div>
 
       <div class="actions">
         <button id="createRoomBtn" class="btn secondary" type="button">Crear sala</button>
         <button id="joinRoomBtn" class="btn secondary" type="button">Unirse</button>
+        <button id="readyBtn" class="btn secondary" type="button">✋ Listo</button>
         <button id="startMatchBtn" class="btn" type="button">▶ Iniciar</button>
       </div>
     </div>
   </div>
 
   <script>
-    const COLS = 36;
-    const ROWS = 27;
+    // Celdas más grandes: 24 x 18 = 432 bloques de 30x30 px
+    const COLS = 24;
+    const ROWS = 18;
     const CELL_W = 720 / COLS;
     const CELL_H = 540 / ROWS;
     const MAX_PLAYERS = 8;
@@ -394,7 +455,6 @@
     const STORAGE_KEY_INITIALS = 'color_clash_player_initials';
     const STORAGE_KEY_SOUND = 'color_clash_sound_enabled';
 
-    // Colores vivos y bien diferenciados
     const PALETTE = [
       '#0ea5e9', // Azul eléctrico
       '#f97316', // Naranja intenso
@@ -408,18 +468,20 @@
 
     const RANDOM_TAGS = ['ZOR', 'KAX', 'NEX', 'VEX', 'RYO', 'LUK', 'TIX', 'MOK', 'DRA', 'SOL'];
 
+    // Bonus activos (5 disparos para activar, 5 tiros efectivos a cadencia 1)
     const POSITIVE_BONUS_TYPES = [
-      { kind: 'good', code: 'x2', label: 'POTENCIA x2 (6s)', icon: 'x2', color: '#22c55e' },
-      { kind: 'good', code: 'x4', label: 'POTENCIA x4 (5s)', icon: 'x4', color: '#eab308' },
-      { kind: 'good', code: 'burst', label: 'RÁFAGA +3', icon: '+3', color: '#38bdf8' },
-      { kind: 'good', code: 'bomb', label: 'BOMBA ÁREA', icon: '💣', color: '#f97316' },
-      { kind: 'good', code: 'shield', label: 'ESCUDO (6s)', icon: '🛡️', color: '#60a5fa' }
+      { kind: 'good', code: 'x2', label: 'CADENCIA x2 (5 tiros)', icon: 'x2', color: '#22c55e' },
+      { kind: 'good', code: 'x4', label: 'CADENCIA x4 (5 tiros)', icon: 'x4', color: '#eab308' },
+      { kind: 'good', code: 'burst', label: 'RÁFAGA +3 (5 tiros)', icon: '+3', color: '#38bdf8' },
+      { kind: 'good', code: 'shrapnel', label: 'METRALLA 360° (5 tiros)', icon: '💥', color: '#ec4899' },
+      { kind: 'good', code: 'bomb', label: 'BOMBA EN ZONA', icon: '💣', color: '#f97316' },
+      { kind: 'good', code: 'shield', label: 'ESCUDO (5 golpes)', icon: '🛡️', color: '#3b82f6' }
     ];
 
     const NEGATIVE_BONUS_TYPES = [
-      { kind: 'bad', code: 'freeze', label: 'CONGELAR (3s)', icon: '❄️', color: '#ef4444' },
-      { kind: 'bad', code: 'slow', label: 'LENTO (4.5s)', icon: '🐌', color: '#f43f5e' },
-      { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (4s)', icon: '😵‍💫', color: '#a855f7' }
+      { kind: 'bad', code: 'freeze', label: 'CONGELAR (5 turnos)', icon: '❄️', color: '#ef4444' },
+      { kind: 'bad', code: 'slow', label: 'LENTO (5 turnos)', icon: '🐌', color: '#f43f5e' },
+      { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (5 turnos)', icon: '😵‍💫', color: '#a855f7' }
     ];
 
     const canvas = document.getElementById('gameCanvas');
@@ -436,19 +498,24 @@
     const durationSelect = document.getElementById('durationSelect');
     const createRoomBtn = document.getElementById('createRoomBtn');
     const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const readyBtn = document.getElementById('readyBtn');
     const startMatchBtn = document.getElementById('startMatchBtn');
     const openLobbyBtn = document.getElementById('openLobbyBtn');
     const shareBtn = document.getElementById('shareBtn');
     const lobbyOverlay = document.getElementById('lobbyOverlay');
     const playerListEl = document.getElementById('playerList');
+    const lobbyCountText = document.getElementById('lobbyCountText');
+    const lobbyCountdownText = document.getElementById('lobbyCountdownText');
+    const dynamicGuideBox = document.getElementById('dynamicGuideBox');
     const dominanceBarEl = document.getElementById('dominanceBar');
     const roomBadge = document.getElementById('roomBadge');
     const roomCodeText = document.getElementById('roomCodeText');
+    const connBadge = document.getElementById('connBadge');
     const timerBadge = document.getElementById('timerBadge');
     const timerText = document.getElementById('timerText');
     const toastEl = document.getElementById('toast');
 
-    // --- Motor de audio sintetizado (Web Audio API sin archivos externos) ---
+    // --- Motor de audio Web Audio API ---
     let audioCtx = null;
     let soundEnabled = true;
 
@@ -498,7 +565,7 @@
       }
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
@@ -508,7 +575,6 @@
       osc.stop(now + duration + 0.02);
     }
 
-    // Cada bonus / efecto tiene un sonido distintivo
     function playBonusEffectSound(effectCode) {
       if (!soundEnabled) return;
       switch (effectCode) {
@@ -526,9 +592,14 @@
           playTone(460, 0.08, 'square', 0.06, 0.06, 780);
           playTone(580, 0.1, 'square', 0.06, 0.12, 920);
           break;
+        case 'shrapnel':
+          playTone(420, 0.07, 'sawtooth', 0.075, 0, 980);
+          playTone(520, 0.07, 'sawtooth', 0.075, 0.05, 1180);
+          playTone(640, 0.09, 'sawtooth', 0.075, 0.1, 1380);
+          break;
         case 'bomb':
-          playTone(180, 0.28, 'sawtooth', 0.12, 0, 48);
-          playTone(95, 0.32, 'triangle', 0.12, 0.02, 36);
+          playTone(180, 0.28, 'sawtooth', 0.13, 0, 46);
+          playTone(95, 0.32, 'triangle', 0.13, 0.02, 34);
           break;
         case 'shield':
           playTone(440, 0.14, 'sine', 0.09, 0, 660);
@@ -550,6 +621,21 @@
         default:
           playTone(600, 0.12, 'triangle', 0.08, 0, 800);
       }
+    }
+
+    function playShieldHitSound() {
+      playTone(920, 0.07, 'triangle', 0.08, 0, 1280);
+    }
+
+    function playShieldBreakCrashSound() {
+      playTone(310, 0.14, 'sawtooth', 0.13, 0, 90);
+      playTone(740, 0.12, 'square', 0.09, 0.02, 180);
+      playTone(160, 0.22, 'sawtooth', 0.12, 0.06, 45);
+    }
+
+    function playTowerHitSound() {
+      playTone(230, 0.09, 'square', 0.095, 0, 110);
+      playTone(150, 0.11, 'sawtooth', 0.08, 0.02, 75);
     }
 
     function playDiceRollSound() {
@@ -589,11 +675,16 @@
       }
     });
 
+    // --- Estado Multijugador P2P + Lobby ---
     let peer = null;
-    let connections = [];
+    let hostConn = null;
+    let clientConns = new Map();
     let isHost = true;
     let roomCode = '';
-    let localId = 'local_' + Math.random().toString(36).slice(2, 7);
+    let localId = 'p_' + Math.random().toString(36).slice(2, 8);
+    let localReady = false;
+    let remotePlayers = new Map(); // id -> { id, tag, ready, aimX, aimY }
+    let lobbyAutoCountdown = null;
 
     let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     let entities = [];
@@ -607,14 +698,15 @@
     let lastWholeSecond = -1;
     let tickToggle = true;
 
-    let bonusSpawnTimer = 4.0;
+    let bonusSpawnTimer = 3.5;
     let lastFrameTime = performance.now();
+    let netSyncAccum = 0;
 
     function showToast(msg) {
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2300);
     }
 
     function randomTag() {
@@ -623,9 +715,7 @@
 
     function saveInitialsToStorage(tag) {
       try {
-        if (tag && tag.length >= 2) {
-          localStorage.setItem(STORAGE_KEY_INITIALS, tag);
-        }
+        if (tag && tag.length >= 2) localStorage.setItem(STORAGE_KEY_INITIALS, tag);
       } catch (_) {}
     }
 
@@ -645,10 +735,24 @@
       return randomTag();
     }
 
-    // Genera un código aleatorio de exactamente 6 dígitos (100000 - 999999)
+    // Código alfanumérico de 6 caracteres de alta entropía sin caracteres ambiguos (O/0, I/1)
     function randomRoomCode() {
-      const num = Math.floor(100000 + Math.random() * 900000);
-      return String(num);
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const arr = new Uint32Array(6);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < 6; i++) arr[i] = Math.floor(Math.random() * 0xffffffff);
+      }
+      let out = '';
+      for (let i = 0; i < 6; i++) {
+        out += alphabet[arr[i] % alphabet.length];
+      }
+      return out;
+    }
+
+    function sanitizeRoomCode(raw) {
+      return (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     }
 
     function applyRoomCodeUI(code) {
@@ -660,7 +764,7 @@
     }
 
     async function copyRoomShareInfo() {
-      const codeToShare = (roomInput.value || '').replace(/\D/g, '').slice(0, 6) || roomCode || randomRoomCode();
+      const codeToShare = sanitizeRoomCode(roomInput.value) || roomCode || randomRoomCode();
       applyRoomCodeUI(codeToShare);
 
       const url = new URL(window.location.href);
@@ -675,14 +779,82 @@
       }
     }
 
+    function renderDynamicGuide() {
+      const mode = modeSelect.value;
+      const botsCount = parseInt(botsCountSelect.value, 10) || 0;
+      const botLevel = botLevelSelect.options[botLevelSelect.selectedIndex].text;
+      const dur = durationSelect.options[durationSelect.selectedIndex].text;
+
+      const modeDesc = mode === 'teams'
+        ? '<strong>Equipos (Rojo vs Azul):</strong> Gana el equipo con más territorio al final. En los bonus, activa el efecto únicamente el <strong>último jugador que dispare</strong> (no todo el equipo).'
+        : '<strong>Todos contra todos (FFA):</strong> Cada torre defiende su propio color y gana quien domine mayor porcentaje del mapa.';
+
+      dynamicGuideBox.innerHTML = `
+        <h3>
+          <span>📖 Guía rápida de esta sala</span>
+          <span style="color:#93c5fd;font-size:0.72rem;">${dur} · ${botLevel} (${botsCount} bots)</span>
+        </h3>
+        <div>${modeDesc}</div>
+        <div class="guide-grid">
+          <div>🎯 <strong>Torres:</strong> Cada impacto baja <strong>-0.1</strong> la cadencia rival (mín. 0) y parpadea en rojo; se recupera sola hacia 1.</div>
+          <div>🔄 <strong>Rebotes y bonus:</strong> Las balas rebotan en los bordes. Los bonus (5 tiros) duran <strong>5 turnos</strong> a cadencia 1.</div>
+          <div>⚡ <strong>x2 / x4 / +3 / 💥:</strong> Suben cadencia (hasta 4) o disparan ráfaga / metralla 360°. x2 y x4 se acumulan.</div>
+          <div>💣 / 🛡️ / ❄️: Bomba explota en su zona; Escudo aguanta 5 golpes y restaura cadencia &lt; 1; ❄️/🐌/😵‍💫 afectan al menos activo.</div>
+        </div>
+      `;
+    }
+
+    function updateReadyButtonUI() {
+      readyBtn.textContent = localReady ? '✅ Listo' : '✋ Listo';
+      readyBtn.classList.toggle('ready-on', localReady);
+    }
+
+    function getTotalParticipantsCount() {
+      const humanCount = 1 + remotePlayers.size;
+      const requestedBots = parseInt(botsCountSelect.value, 10) || 0;
+      const minBotsNeeded = Math.max(0, 2 - humanCount);
+      const effectiveBots = Math.min(MAX_PLAYERS - humanCount, Math.max(requestedBots, minBotsNeeded));
+      return { humanCount, effectiveBots, total: humanCount + effectiveBots };
+    }
+
+    function evaluateLobbyStartReadiness() {
+      const { humanCount, total } = getTotalParticipantsCount();
+      lobbyCountText.textContent = String(total);
+
+      if (total < 2) {
+        startMatchBtn.disabled = true;
+        lobbyCountdownText.textContent = 'Mínimo 2 jugadores';
+        return;
+      }
+
+      if (!isHost) {
+        startMatchBtn.disabled = true;
+        startMatchBtn.textContent = '⏳ Esperando anfitrión';
+      } else {
+        startMatchBtn.disabled = false;
+        startMatchBtn.textContent = '▶ Iniciar';
+      }
+
+      const allHumansReady = localReady && Array.from(remotePlayers.values()).every((p) => p.ready);
+      if (humanCount >= 2 && allHumansReady && !matchRunning) {
+        if (lobbyAutoCountdown === null) {
+          lobbyAutoCountdown = 3.0;
+        }
+      } else {
+        lobbyAutoCountdown = null;
+        lobbyCountdownText.textContent = humanCount >= 2
+          ? 'Todos deben marcar Listo (o inicia el anfitrión)'
+          : '1 jugador + bot listo para jugar';
+      }
+    }
+
     function initQueryAndStorage() {
       loadSoundPreference();
 
       const params = new URLSearchParams(window.location.search);
       const sala = params.get('sala');
-      if (sala && sala.trim().length >= 4) {
-        const cleanRoom = sala.replace(/\D/g, '').slice(0, 6) || sala.toUpperCase().slice(0, 6);
-        applyRoomCodeUI(cleanRoom);
+      if (sala && sanitizeRoomCode(sala).length >= 4) {
+        applyRoomCodeUI(sanitizeRoomCode(sala));
       } else {
         applyRoomCodeUI(randomRoomCode());
       }
@@ -691,10 +863,11 @@
       if (savedTag) {
         initialsInput.value = savedTag;
       } else {
-        const generated = randomTag();
-        initialsInput.value = generated;
-        saveInitialsToStorage(generated);
+        initialsInput.value = '';
       }
+
+      renderDynamicGuide();
+      updateReadyButtonUI();
     }
 
     randomRoomBtn.addEventListener('click', () => {
@@ -709,13 +882,23 @@
     initialsInput.addEventListener('input', () => {
       const cleaned = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
       initialsInput.value = cleaned;
-      if (cleaned.length >= 2) {
-        saveInitialsToStorage(cleaned);
-      }
+      if (cleaned.length >= 2) saveInitialsToStorage(cleaned);
+      if (!matchRunning) buildEntities();
+      sendClientHelloOrReady();
     });
 
     roomInput.addEventListener('input', () => {
-      roomInput.value = roomInput.value.replace(/\D/g, '').slice(0, 6);
+      roomInput.value = sanitizeRoomCode(roomInput.value);
+    });
+
+    readyBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      localReady = !localReady;
+      updateReadyButtonUI();
+      if (!matchRunning) renderLobbyList();
+      evaluateLobbyStartReadiness();
+      sendClientHelloOrReady();
+      if (isHost) broadcastLobbyState();
     });
 
     function getSpawnPoints(count) {
@@ -757,14 +940,30 @@
     function buildEntities() {
       const mode = modeSelect.value;
       const botLevel = botLevelSelect.value;
-      const botsCount = Math.min(MAX_PLAYERS - 1, parseInt(botsCountSelect.value, 10) || 0);
       const localTag = sanitizeInitials(initialsInput.value);
-      initialsInput.value = localTag;
-      saveInitialsToStorage(localTag);
+      if (initialsInput.value.trim().length >= 2) {
+        initialsInput.value = localTag;
+        saveInitialsToStorage(localTag);
+      }
 
-      const roster = [{ id: localId, tag: localTag, isBot: false, botLevel: null }];
-      for (let i = 1; i <= botsCount; i++) {
-        roster.push({ id: `bot_${i}`, tag: `BOT${i}`, isBot: true, botLevel });
+      const roster = [{ id: localId, tag: localTag, isBot: false, botLevel: null, ready: localReady }];
+
+      remotePlayers.forEach((rp) => {
+        if (roster.length < MAX_PLAYERS) {
+          roster.push({ id: rp.id, tag: rp.tag, isBot: false, botLevel: null, ready: !!rp.ready });
+        }
+      });
+
+      const requestedBots = parseInt(botsCountSelect.value, 10) || 0;
+      const minBotsNeeded = Math.max(0, 2 - roster.length);
+      const effectiveBots = Math.min(MAX_PLAYERS - roster.length, Math.max(requestedBots, minBotsNeeded));
+
+      if (effectiveBots > requestedBots && parseInt(botsCountSelect.value, 10) === 0) {
+        botsCountSelect.value = '1';
+      }
+
+      for (let i = 1; i <= effectiveBots; i++) {
+        roster.push({ id: `bot_${i}`, tag: `BOT${i}`, isBot: true, botLevel, ready: true });
       }
 
       const spawns = getSpawnPoints(roster.length);
@@ -774,37 +973,44 @@
           ? (team === 'RED' ? '#ef4444' : '#3b82f6')
           : PALETTE[idx % PALETTE.length];
 
+        const rp = remotePlayers.get(p.id);
         return {
           id: p.id,
           tag: p.tag,
           isBot: p.isBot,
           botLevel: p.botLevel,
+          ready: p.ready,
           team,
           color,
           x: spawns[idx].x,
           y: spawns[idx].y,
           angle: Math.atan2(270 - spawns[idx].y, 360 - spawns[idx].x),
-          aimX: 360,
-          aimY: 270,
+          aimX: rp ? rp.aimX : 360,
+          aimY: rp ? rp.aimY : 270,
           fireCooldown: 0.25,
+          // Cadencia base de daño recibido / recuperación (0.0 a 1.0) + multiplicador de poder (1 a 4)
+          baseCadence: 1.0,
           cadenceMult: 1.0,
           powerMult: 1,
-          powerTimer: 0,
-          shieldTimer: 0,
-          freezeTimer: 0,
-          slowTimer: 0,
-          chaosTimer: 0,
+          bonusShotsLeft: 0,
+          bonusMode: null, // 'x2' | 'x4' | 'burst' | 'shrapnel'
+          shieldHits: 0,
+          debuffType: null, // 'freeze' | 'slow' | 'chaos'
+          debuffTurnsLeft: 0,
+          debuffTurnAccum: 0,
+          hurtFlashTimer: 0,
           botThinkTimer: Math.random() * 0.25
         };
       });
 
       assignInitialFullTerritory();
-
       bullets = [];
       bonuses = [];
       particles = [];
-      bonusSpawnTimer = 3.0;
+      bonusSpawnTimer = 2.8;
       renderLobbyList();
+      renderDynamicGuide();
+      evaluateLobbyStartReadiness();
       renderDominanceBar();
     }
 
@@ -813,9 +1019,13 @@
       playerListEl.innerHTML = entities.map((e) => {
         const role = e.isBot ? `Bot (${e.botLevel})` : (e.id === localId ? 'Tú' : 'Jugador');
         const teamTag = e.team ? ` · ${e.team}` : '';
+        const statusBadge = e.isBot
+          ? `<span class="badge-ready">BOT</span>`
+          : (e.ready ? `<span class="badge-ready">LISTO</span>` : `<span class="badge-wait">ESPERANDO</span>`);
+
         return `<div class="player-item">
-          <span><span class="dot" style="background:${e.color};"></span><strong>${e.tag}</strong></span>
-          <span style="color:var(--muted);font-size:0.76rem;">${role}${teamTag}</span>
+          <span><span class="dot" style="background:${e.color};"></span><strong>${e.tag}</strong> <span style="color:var(--muted);font-size:0.74rem;">(${role}${teamTag})</span></span>
+          ${statusBadge}
         </div>`;
       }).join('');
     }
@@ -825,9 +1035,7 @@
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const owner = grid[r][c];
-          if (owner) {
-            counts[owner] = (counts[owner] || 0) + 1;
-          }
+          if (owner) counts[owner] = (counts[owner] || 0) + 1;
         }
       }
       return counts;
@@ -868,7 +1076,7 @@
       dominanceBarEl.innerHTML = segments.join('');
     }
 
-    function paintRadius(cx, cy, radius, ownerId, power) {
+    function paintRadius(cx, cy, radius, ownerId, forceOverwrite = false) {
       const rMin = Math.max(0, Math.floor((cy - radius) / CELL_H));
       const rMax = Math.min(ROWS - 1, Math.floor((cy + radius) / CELL_H));
       const cMin = Math.max(0, Math.floor((cx - radius) / CELL_W));
@@ -881,7 +1089,7 @@
           const dist = Math.hypot(cellX - cx, cellY - cy);
           if (dist <= radius) {
             const current = grid[r][c];
-            if (!current || current === ownerId || power >= 2) {
+            if (!current || current === ownerId || forceOverwrite) {
               grid[r][c] = ownerId;
             }
           }
@@ -898,50 +1106,81 @@
         const col = Math.min(COLS - 1, Math.max(0, Math.floor(px / CELL_W)));
         const row = Math.min(ROWS - 1, Math.max(0, Math.floor(py / CELL_H)));
         const cellOwner = grid[row][col];
-        if (cellOwner && cellOwner !== ent.id) {
-          enemyBlocks++;
-        }
+        if (cellOwner && cellOwner !== ent.id) enemyBlocks++;
       }
       return enemyBlocks <= 3;
     }
 
-    function getEnemyPressureOnBase(ent) {
-      const col = Math.min(COLS - 1, Math.max(0, Math.floor(ent.x / CELL_W)));
-      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(ent.y / CELL_H)));
-      let enemyCells = 0;
-      let checked = 0;
-      for (let r = Math.max(0, row - 3); r <= Math.min(ROWS - 1, row + 3); r++) {
-        for (let c = Math.max(0, col - 3); c <= Math.min(COLS - 1, col + 3); c++) {
-          checked++;
-          const owner = grid[r][c];
-          if (owner && owner !== ent.id) {
-            const other = entities.find((x) => x.id === owner);
-            if (!ent.team || !other || other.team !== ent.team) {
-              enemyCells++;
-            }
-          }
-        }
-      }
-      return checked ? enemyCells / checked : 0;
-    }
-
     function updateCadence(ent) {
-      if (ent.freezeTimer > 0) {
+      if (ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0) {
         ent.cadenceMult = 0.0;
         return;
       }
-      let baseCadence = 1.0;
-      if (ent.slowTimer > 0) {
-        baseCadence *= 0.55;
+
+      let mult = ent.baseCadence;
+      if (ent.debuffType === 'slow' && ent.debuffTurnsLeft > 0) {
+        mult *= 0.5;
       }
-      if (ent.shieldTimer <= 0) {
-        const pressure = getEnemyPressureOnBase(ent);
-        if (pressure > 0.25) {
-          baseCadence *= Math.max(0.45, 1 - (pressure - 0.2) * 1.1);
+
+      if (ent.bonusShotsLeft > 0 && (ent.bonusMode === 'x2' || ent.bonusMode === 'x4')) {
+        mult *= ent.powerMult;
+      }
+
+      ent.cadenceMult = Number(Math.max(0.0, Math.min(4.0, mult)).toFixed(1));
+    }
+
+    // Busca una posición disputada entre 2 o más colores para que ningún bonus sea un regalo
+    function findContestedBonusPosition() {
+      let bestCandidate = { x: 360, y: 270, distinctColors: 0, minDistToTower: 0 };
+
+      for (let attempt = 0; attempt < 45; attempt++) {
+        const x = 140 + Math.random() * 440;
+        const y = 100 + Math.random() * 340;
+
+        let tooClose = false;
+        let minDist = Infinity;
+        for (const e of entities) {
+          const d = Math.hypot(x - e.x, y - e.y);
+          if (d < minDist) minDist = d;
+          if (d < 85) {
+            tooClose = true;
+            break;
+          }
         }
+        if (tooClose) continue;
+
+        for (const b of bonuses) {
+          if (Math.hypot(x - b.x, y - b.y) < 75) {
+            tooClose = true;
+            break;
+          }
+        }
+        if (tooClose) continue;
+
+        const cCenter = Math.floor(x / CELL_W);
+        const rCenter = Math.floor(y / CELL_H);
+        const colorsAround = new Set();
+        for (let r = Math.max(0, rCenter - 2); r <= Math.min(ROWS - 1, rCenter + 2); r++) {
+          for (let c = Math.max(0, cCenter - 2); c <= Math.min(COLS - 1, cCenter + 2); c++) {
+            const owner = grid[r][c];
+            if (owner) {
+              const ownerEnt = entities.find((e) => e.id === owner);
+              colorsAround.add(ownerEnt && ownerEnt.team ? ownerEnt.team : owner);
+            }
+          }
+        }
+
+        const count = colorsAround.size;
+        if (
+          count > bestCandidate.distinctColors ||
+          (count === bestCandidate.distinctColors && minDist > bestCandidate.minDistToTower)
+        ) {
+          bestCandidate = { x, y, distinctColors: count, minDistToTower: minDist };
+        }
+        if (count >= 3) break;
       }
-      const boost = ent.powerTimer > 0 ? (ent.powerMult === 4 ? 1.65 : 1.35) : 1.0;
-      ent.cadenceMult = Number(Math.max(0.35, Math.min(2.2, baseCadence * boost)).toFixed(2));
+
+      return { x: bestCandidate.x, y: bestCandidate.y };
     }
 
     function spawnBonus() {
@@ -949,10 +1188,10 @@
 
       const roll = Math.random();
       let spec;
-      if (roll < 0.42) {
+      if (roll < 0.5) {
         const base = POSITIVE_BONUS_TYPES[Math.floor(Math.random() * POSITIVE_BONUS_TYPES.length)];
         spec = { ...base, category: 'positive', invertRing: false };
-      } else if (roll < 0.75) {
+      } else if (roll < 0.78) {
         const base = NEGATIVE_BONUS_TYPES[Math.floor(Math.random() * NEGATIVE_BONUS_TYPES.length)];
         spec = { ...base, category: 'negative', invertRing: true };
       } else {
@@ -967,66 +1206,93 @@
         };
       }
 
-      const x = 220 + Math.random() * 280;
-      const y = 140 + Math.random() * 260;
-
+      const pos = findContestedBonusPosition();
       const hitsByEntity = {};
       entities.forEach((e) => { hitsByEntity[e.id] = 0; });
 
       bonuses.push({
         id: 'b_' + Math.random().toString(36).slice(2, 7),
         ...spec,
-        x,
-        y,
+        x: pos.x,
+        y: pos.y,
         radius: 22,
-        progress: 0,
-        targetProgress: 100,
+        hitsCount: 0,
+        hitsNeeded: 5, // Todos los bonus se activan con 5 disparos
         hitsByEntity,
-        ttl: 18
+        lastShooterId: null,
+        ttl: 20
       });
     }
 
-    function applyEffectToEntity(target, effectCode, sourceLabel) {
+    function applyEffectToEntity(target, effectCode, sourceLabel, bonusPos = null) {
       if (!target) return;
+
+      // Si recibe efecto negativo y tiene escudo, bloquea consumiendo 1 golpe de escudo
       if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos') {
-        if (target.shieldTimer > 0) {
-          playBonusEffectSound('shield');
-          showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} con escudo`);
+        if (target.shieldHits > 0) {
+          target.shieldHits = Math.max(0, target.shieldHits - 1);
+          if (target.shieldHits === 0) {
+            playShieldBreakCrashSound();
+            showToast(`💥 ¡Escudo de ${target.tag} roto al bloquear ${effectCode.toUpperCase()}!`);
+          } else {
+            playShieldHitSound();
+            showToast(`🛡️ ${target.tag} bloqueó ${effectCode.toUpperCase()} (${target.shieldHits}/5)`);
+          }
           return;
         }
       }
 
       playBonusEffectSound(effectCode);
 
-      if (effectCode === 'x2') {
-        target.powerMult = 2;
-        target.powerTimer = 6.0;
-        showToast(`⚡ ${target.tag} obtuvo x2 por 6s`);
-      } else if (effectCode === 'x4') {
-        target.powerMult = 4;
-        target.powerTimer = 5.0;
-        showToast(`🔥 ${target.tag} obtuvo x4 por 5s`);
-      } else if (effectCode === 'burst') {
-        for (let i = -1; i <= 1; i++) {
-          shootBullet(target, target.angle + i * 0.14);
+      if (effectCode === 'x2' || effectCode === 'x4') {
+        const addMult = effectCode === 'x4' ? 4 : 2;
+        if (target.bonusShotsLeft > 0 && (target.bonusMode === 'x2' || target.bonusMode === 'x4')) {
+          target.powerMult = Math.min(4, target.powerMult + addMult);
+          target.bonusShotsLeft = 5;
+          target.bonusMode = target.powerMult >= 4 ? 'x4' : 'x2';
+        } else {
+          target.powerMult = addMult;
+          target.bonusShotsLeft = 5;
+          target.bonusMode = effectCode;
         }
-        showToast(`💥 ${target.tag} disparó RÁFAGA +3`);
+        showToast(`⚡ ${target.tag} activó ${target.bonusMode.toUpperCase()} (5 tiros)`);
+      } else if (effectCode === 'burst') {
+        target.powerMult = 1;
+        target.bonusMode = 'burst';
+        target.bonusShotsLeft = 5;
+        showToast(`🔥 ${target.tag} activó RÁFAGA +3 (5 tiros)`);
+      } else if (effectCode === 'shrapnel') {
+        target.powerMult = 1;
+        target.bonusMode = 'shrapnel';
+        target.bonusShotsLeft = 5;
+        showToast(`💥 ${target.tag} activó METRALLA 360° (5 tiros)`);
       } else if (effectCode === 'bomb') {
-        paintRadius(target.x, target.y, 68, target.id, 3);
-        spawnBurst(target.x, target.y, target.color, 20);
-        showToast(`💣 ${target.tag} detonó BOMBA DE ÁREA`);
+        const bx = bonusPos ? bonusPos.x : target.x;
+        const by = bonusPos ? bonusPos.y : target.y;
+        paintRadius(bx, by, 92, target.id, true);
+        spawnBurst(bx, by, target.color, 26);
+        showToast(`💣 ¡BOMBA de ${target.tag} explotó en la zona!`);
       } else if (effectCode === 'shield') {
-        target.shieldTimer = 6.0;
-        showToast(`🛡️ ${target.tag} activó ESCUDO (6s)`);
+        target.shieldHits = 5;
+        if (target.baseCadence < 1.0) {
+          target.baseCadence = 1.0;
+        }
+        showToast(`🛡️ ${target.tag} activó ESCUDO (5 golpes · cadencia 1.0)`);
       } else if (effectCode === 'freeze') {
-        target.freezeTimer = 3.0;
-        showToast(`❄️ ${target.tag} CONGELADO 3s (${sourceLabel})`);
+        target.debuffType = 'freeze';
+        target.debuffTurnsLeft = 5;
+        target.debuffTurnAccum = 0;
+        showToast(`❄️ ${target.tag} CONGELADO 5 turnos (${sourceLabel})`);
       } else if (effectCode === 'slow') {
-        target.slowTimer = 4.5;
-        showToast(`🐌 ${target.tag} RALENTIZADO 4.5s (${sourceLabel})`);
+        target.debuffType = 'slow';
+        target.debuffTurnsLeft = 5;
+        target.debuffTurnAccum = 0;
+        showToast(`🐌 ${target.tag} LENTO 5 turnos (${sourceLabel})`);
       } else if (effectCode === 'chaos') {
-        target.chaosTimer = 4.0;
-        showToast(`😵‍💫 ${target.tag} en CAOS 4s (${sourceLabel})`);
+        target.debuffType = 'chaos';
+        target.debuffTurnsLeft = 5;
+        target.debuffTurnAccum = 0;
+        showToast(`😵‍💫 ${target.tag} en CAOS 5 turnos (${sourceLabel})`);
       }
     }
 
@@ -1037,32 +1303,46 @@
       const entries = Object.entries(bonus.hitsByEntity);
       if (!entries.length) return;
 
+      const isTeamsMode = modeSelect.value === 'teams';
+      const lastShooter = bonus.lastShooterId
+        ? entities.find((e) => e.id === bonus.lastShooterId)
+        : null;
+
       if (bonus.category === 'positive') {
-        entries.sort((a, b) => b[1] - a[1]);
-        const winner = entities.find((e) => e.id === entries[0][0]);
-        applyEffectToEntity(winner, bonus.code, bonus.label);
+        let winner = null;
+        if (isTeamsMode && lastShooter) {
+          // En equipos, activa el último que disparó; no aplica a todo el equipo
+          winner = lastShooter;
+        } else {
+          entries.sort((a, b) => b[1] - a[1]);
+          winner = entities.find((e) => e.id === entries[0][0]);
+        }
+        applyEffectToEntity(winner, bonus.code, bonus.label, { x: bonus.x, y: bonus.y });
       } else if (bonus.category === 'negative') {
         entries.sort((a, b) => a[1] - b[1]);
         const leastActive = entities.find((e) => e.id === entries[0][0]);
-        applyEffectToEntity(leastActive, bonus.code, 'PAPA CALIENTE');
+        applyEffectToEntity(leastActive, bonus.code, 'PAPA CALIENTE', { x: bonus.x, y: bonus.y });
       } else {
-        entries.sort((a, b) => b[1] - a[1]);
-        const contender = entities.find((e) => e.id === entries[0][0]);
-        const goodPool = ['x2', 'x4', 'burst', 'bomb', 'shield'];
+        let contender = null;
+        if (isTeamsMode && lastShooter) {
+          contender = lastShooter;
+        } else {
+          entries.sort((a, b) => b[1] - a[1]);
+          contender = entities.find((e) => e.id === entries[0][0]);
+        }
+        const goodPool = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'];
         const badPool = ['freeze', 'slow', 'chaos'];
         const isGood = Math.random() < 0.5;
         const pool = isGood ? goodPool : badPool;
         const picked = pool[Math.floor(Math.random() * pool.length)];
         playDiceRollSound();
         showToast(`🎲 DADO de ${contender ? contender.tag : '???'} → ${isGood ? 'SUERTE' : 'TRAMPA'}`);
-        setTimeout(() => applyEffectToEntity(contender, picked, 'DADO 🎲'), 140);
+        setTimeout(() => applyEffectToEntity(contender, picked, 'DADO 🎲', { x: bonus.x, y: bonus.y }), 140);
       }
     }
 
-    function shootBullet(ent, angleOverride) {
-      const ang = angleOverride !== undefined ? angleOverride : ent.angle;
-      const speed = 340;
-      const activePower = ent.powerTimer > 0 ? ent.powerMult : 1;
+    function spawnSingleBullet(ent, ang) {
+      const speed = 345;
       bullets.push({
         ownerId: ent.id,
         color: ent.color,
@@ -1070,21 +1350,47 @@
         y: ent.y + Math.sin(ang) * 24,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed,
-        power: activePower,
-        life: 2.2
+        bouncesLeft: 4
       });
+    }
+
+    function fireEntityVolley(ent) {
+      if (ent.bonusShotsLeft > 0) {
+        if (ent.bonusMode === 'burst') {
+          for (let i = -1; i <= 1; i++) {
+            spawnSingleBullet(ent, ent.angle + i * 0.16);
+          }
+        } else if (ent.bonusMode === 'shrapnel') {
+          // Metralla abierta en 8 direcciones alrededor de la torre
+          const pellets = 8;
+          for (let i = 0; i < pellets; i++) {
+            const a = ent.angle + (i * Math.PI * 2) / pellets;
+            spawnSingleBullet(ent, a);
+          }
+        } else {
+          spawnSingleBullet(ent, ent.angle);
+        }
+
+        ent.bonusShotsLeft = Math.max(0, ent.bonusShotsLeft - 1);
+        if (ent.bonusShotsLeft === 0) {
+          ent.bonusMode = null;
+          ent.powerMult = 1;
+        }
+      } else {
+        spawnSingleBullet(ent, ent.angle);
+      }
     }
 
     function spawnBurst(x, y, color, count = 10) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 40 + Math.random() * 110;
+        const sp = 40 + Math.random() * 115;
         particles.push({
           x, y,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp,
           color,
-          life: 0.45 + Math.random() * 0.25
+          life: 0.42 + Math.random() * 0.22
         });
       }
     }
@@ -1094,21 +1400,28 @@
       if (bot.botThinkTimer > 0) return;
 
       const cfg = {
-        novice: { interval: 0.48, jitter: 0.36, bonusBias: 0.3 },
-        tactical: { interval: 0.24, jitter: 0.16, bonusBias: 0.68 },
-        nightmare: { interval: 0.13, jitter: 0.05, bonusBias: 0.9 }
+        novice: { interval: 0.48, jitter: 0.36, bonusBias: 0.35, towerBias: 0.15 },
+        tactical: { interval: 0.24, jitter: 0.16, bonusBias: 0.65, towerBias: 0.32 },
+        nightmare: { interval: 0.13, jitter: 0.05, bonusBias: 0.85, towerBias: 0.45 }
       }[bot.botLevel || 'tactical'];
 
       bot.botThinkTimer = cfg.interval;
 
-      let targetX = 360 + Math.sin(performance.now() * 0.001 + bot.x) * 150;
-      let targetY = 270 + Math.cos(performance.now() * 0.0012 + bot.y) * 110;
+      let targetX = 360 + Math.sin(performance.now() * 0.001 + bot.x) * 160;
+      let targetY = 270 + Math.cos(performance.now() * 0.0012 + bot.y) * 120;
 
       if (bonuses.length && Math.random() < cfg.bonusBias) {
         const chosen = bonuses[0];
         if (hasClearPathToBonus(bot, chosen) || bot.botLevel === 'nightmare') {
           targetX = chosen.x;
           targetY = chosen.y;
+        }
+      } else if (Math.random() < cfg.towerBias) {
+        const enemies = entities.filter((e) => e.id !== bot.id && (!bot.team || e.team !== bot.team));
+        if (enemies.length) {
+          const foe = enemies[Math.floor(Math.random() * enemies.length)];
+          targetX = foe.x;
+          targetY = foe.y;
         }
       }
 
@@ -1117,7 +1430,28 @@
     }
 
     function updateGame(dt) {
-      if (!matchRunning) return;
+      if (!matchRunning) {
+        if (lobbyAutoCountdown !== null) {
+          lobbyAutoCountdown -= dt;
+          if (lobbyAutoCountdown <= 0) {
+            lobbyAutoCountdown = null;
+            if (isHost) startMatchFromHost();
+          } else {
+            lobbyCountdownText.textContent = `Iniciando en ${Math.ceil(lobbyAutoCountdown)}s...`;
+          }
+        }
+        return;
+      }
+
+      if (!isHost) {
+        // El cliente envía su puntero y espera el estado autorizado del anfitrión
+        netSyncAccum += dt;
+        if (netSyncAccum >= 0.05) {
+          netSyncAccum = 0;
+          sendClientInput();
+        }
+        return;
+      }
 
       matchTimeLeft = Math.max(0, matchTimeLeft - dt);
       const ceilSec = Math.ceil(matchTimeLeft);
@@ -1153,24 +1487,39 @@
         });
         showToast(`🏆 Ganó ${bestEnt ? bestEnt.tag : 'la partida'}`);
         lobbyOverlay.classList.remove('hidden');
+        broadcastMatchState(true);
         return;
       }
 
       bonusSpawnTimer -= dt;
       if (bonusSpawnTimer <= 0 && bonuses.length < MAX_BONUSES) {
         spawnBonus();
-        bonusSpawnTimer = 7.0;
+        bonusSpawnTimer = 6.5;
       }
 
+      const BASE_SHOT_INTERVAL = 0.48; // 1 turno de cadencia 1 = 0.48s
+
       entities.forEach((ent) => {
-        if (ent.powerTimer > 0) {
-          ent.powerTimer = Math.max(0, ent.powerTimer - dt);
-          if (ent.powerTimer === 0) ent.powerMult = 1;
+        if (ent.hurtFlashTimer > 0) {
+          ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
         }
-        if (ent.shieldTimer > 0) ent.shieldTimer = Math.max(0, ent.shieldTimer - dt);
-        if (ent.freezeTimer > 0) ent.freezeTimer = Math.max(0, ent.freezeTimer - dt);
-        if (ent.slowTimer > 0) ent.slowTimer = Math.max(0, ent.slowTimer - dt);
-        if (ent.chaosTimer > 0) ent.chaosTimer = Math.max(0, ent.chaosTimer - dt);
+
+        // Recuperación gradual de cadencia base hacia 1.0 cuando deja de recibir disparos
+        if (ent.baseCadence < 1.0) {
+          ent.baseCadence = Math.min(1.0, Number((ent.baseCadence + dt * 0.14).toFixed(3)));
+        }
+
+        // Los debuffs duran 5 turnos equivalentes a cadencia 1
+        if (ent.debuffTurnsLeft > 0) {
+          ent.debuffTurnAccum += dt;
+          while (ent.debuffTurnAccum >= BASE_SHOT_INTERVAL && ent.debuffTurnsLeft > 0) {
+            ent.debuffTurnAccum -= BASE_SHOT_INTERVAL;
+            ent.debuffTurnsLeft = Math.max(0, ent.debuffTurnsLeft - 1);
+            if (ent.debuffTurnsLeft === 0) {
+              ent.debuffType = null;
+            }
+          }
+        }
 
         updateCadence(ent);
 
@@ -1178,20 +1527,22 @@
           updateBot(ent, dt);
         }
 
-        if (ent.freezeTimer <= 0) {
+        if (!(ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0)) {
           let desiredAngle = Math.atan2(ent.aimY - ent.y, ent.aimX - ent.x);
-          if (ent.chaosTimer > 0) {
-            desiredAngle += Math.PI * 0.65 * Math.sin(performance.now() * 0.012);
+          if (ent.debuffType === 'chaos' && ent.debuffTurnsLeft > 0) {
+            desiredAngle += Math.PI * 0.7 * Math.sin(performance.now() * 0.012);
           }
           let diff = desiredAngle - ent.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          ent.angle += diff * Math.min(1, dt * 8);
+          ent.angle += diff * Math.min(1, dt * 8.5);
 
-          ent.fireCooldown -= dt * Math.max(0.25, ent.cadenceMult);
-          if (ent.fireCooldown <= 0) {
-            shootBullet(ent);
-            ent.fireCooldown = 0.44;
+          if (ent.cadenceMult > 0) {
+            ent.fireCooldown -= dt * ent.cadenceMult;
+            if (ent.fireCooldown <= 0) {
+              fireEntityVolley(ent);
+              ent.fireCooldown = BASE_SHOT_INTERVAL;
+            }
           }
         }
       });
@@ -1200,13 +1551,89 @@
         const b = bullets[i];
         b.x += b.vx * dt;
         b.y += b.vy * dt;
-        b.life -= dt;
 
-        if (b.x < 0 || b.x > 720 || b.y < 0 || b.y > 540 || b.life <= 0) {
-          bullets.splice(i, 1);
-          continue;
+        // Rebote en los 4 bordes hasta conquistar un color (o agotar rebotes)
+        let bounced = false;
+        if (b.x <= 5) {
+          b.x = 5;
+          b.vx = Math.abs(b.vx);
+          bounced = true;
+        } else if (b.x >= 715) {
+          b.x = 715;
+          b.vx = -Math.abs(b.vx);
+          bounced = true;
+        }
+        if (b.y <= 5) {
+          b.y = 5;
+          b.vy = Math.abs(b.vy);
+          bounced = true;
+        } else if (b.y >= 535) {
+          b.y = 535;
+          b.vy = -Math.abs(b.vy);
+          bounced = true;
+        }
+        if (bounced) {
+          b.bouncesLeft--;
+          if (b.bouncesLeft < 0) {
+            bullets.splice(i, 1);
+            continue;
+          }
         }
 
+        // 1. Impacto contra BONUS (5 disparos para activar)
+        let consumed = false;
+        for (let j = bonuses.length - 1; j >= 0; j--) {
+          const bn = bonuses[j];
+          const dist = Math.hypot(b.x - bn.x, b.y - bn.y);
+          if (dist <= bn.radius + 7) {
+            bn.hitsByEntity[b.ownerId] = (bn.hitsByEntity[b.ownerId] || 0) + 1;
+            bn.hitsCount += 1;
+            bn.lastShooterId = b.ownerId;
+            spawnBurst(b.x, b.y, bn.color, 7);
+            bullets.splice(i, 1);
+            consumed = true;
+            if (bn.hitsCount >= bn.hitsNeeded) {
+              resolveBonus(bn);
+            }
+            break;
+          }
+        }
+        if (consumed) continue;
+
+        // 2. Impacto contra TORRES ENEMIGAS
+        for (let t = 0; t < entities.length; t++) {
+          const targetTower = entities[t];
+          if (targetTower.id === b.ownerId) continue;
+
+          const shooterEnt = entities.find((e) => e.id === b.ownerId);
+          const sameTeam = shooterEnt && shooterEnt.team && shooterEnt.team === targetTower.team;
+          if (sameTeam) continue;
+
+          const distToTower = Math.hypot(b.x - targetTower.x, b.y - targetTower.y);
+          if (distToTower <= 19) {
+            if (targetTower.shieldHits > 0) {
+              targetTower.shieldHits = Math.max(0, targetTower.shieldHits - 1);
+              spawnBurst(b.x, b.y, '#60a5fa', 9);
+              if (targetTower.shieldHits === 0) {
+                playShieldBreakCrashSound();
+                showToast(`💥 ¡CRASH! Escudo de ${targetTower.tag} destruido`);
+              } else {
+                playShieldHitSound();
+              }
+            } else {
+              targetTower.baseCadence = Math.max(0.0, Number((targetTower.baseCadence - 0.1).toFixed(1)));
+              targetTower.hurtFlashTimer = 0.22;
+              spawnBurst(b.x, b.y, '#ef4444', 9);
+              playTowerHitSound();
+            }
+            bullets.splice(i, 1);
+            consumed = true;
+            break;
+          }
+        }
+        if (consumed) continue;
+
+        // 3. Conquista de celda de territorio
         const col = Math.min(COLS - 1, Math.max(0, Math.floor(b.x / CELL_W)));
         const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
         const cellOwner = grid[row][col];
@@ -1217,40 +1644,21 @@
           const sameTeam = shooterEnt && ownerEnt && shooterEnt.team && shooterEnt.team === ownerEnt.team;
 
           if (!sameTeam) {
-            if (ownerEnt && ownerEnt.shieldTimer > 0) {
+            if (ownerEnt && ownerEnt.shieldHits > 0) {
               spawnBurst(b.x, b.y, '#60a5fa', 5);
               bullets.splice(i, 1);
               continue;
             }
             grid[row][col] = b.ownerId;
-            if (b.power >= 2) {
-              paintRadius(b.x, b.y, b.power >= 4 ? 22 : 14, b.ownerId, b.power);
-            }
-            spawnBurst(b.x, b.y, b.color, 4);
+            spawnBurst(b.x, b.y, b.color, 5);
             bullets.splice(i, 1);
             continue;
           }
         } else if (!cellOwner) {
           grid[row][col] = b.ownerId;
+          bullets.splice(i, 1);
+          continue;
         }
-
-        let hitBonus = false;
-        for (let j = bonuses.length - 1; j >= 0; j--) {
-          const bn = bonuses[j];
-          const dist = Math.hypot(b.x - bn.x, b.y - bn.y);
-          if (dist <= bn.radius + 6) {
-            bn.hitsByEntity[b.ownerId] = (bn.hitsByEntity[b.ownerId] || 0) + 12;
-            bn.progress += 14;
-            spawnBurst(b.x, b.y, bn.color, 7);
-            bullets.splice(i, 1);
-            hitBonus = true;
-            if (bn.progress >= bn.targetProgress) {
-              resolveBonus(bn);
-            }
-            break;
-          }
-        }
-        if (hitBonus) continue;
       }
 
       for (let i = bonuses.length - 1; i >= 0; i--) {
@@ -1269,14 +1677,22 @@
       }
 
       renderDominanceBar();
+
+      netSyncAccum += dt;
+      if (netSyncAccum >= 0.06) {
+        netSyncAccum = 0;
+        broadcastMatchState(false);
+      }
     }
 
+    // Bonus sin círculo interior: solo anillo exterior de participación y emoji grande al centro
     function drawBonusRing(bn) {
-      const outerR = bn.radius + 7;
+      const outerR = bn.radius + 3;
+
       ctx.beginPath();
       ctx.arc(bn.x, bn.y, outerR, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.lineWidth = 6;
       ctx.stroke();
 
       const entries = Object.entries(bn.hitsByEntity).filter(([, v]) => v > 0);
@@ -1284,8 +1700,8 @@
 
       if (totalHits > 0) {
         let startAngle = -Math.PI / 2;
-        const fillRatio = Math.min(1, bn.progress / bn.targetProgress);
-        const maxSweep = Math.PI * 2 * Math.max(0.25, fillRatio);
+        const fillRatio = Math.min(1, bn.hitsCount / bn.hitsNeeded);
+        const maxSweep = Math.PI * 2 * Math.max(0.2, fillRatio);
 
         entries.forEach(([eid, val]) => {
           const ent = entities.find((e) => e.id === eid);
@@ -1298,34 +1714,25 @@
           ctx.beginPath();
           ctx.arc(bn.x, bn.y, outerR, startAngle, startAngle + sweep);
           ctx.strokeStyle = ent.color;
-          ctx.lineWidth = 5;
+          ctx.lineWidth = 6;
           ctx.stroke();
           startAngle += sweep;
         });
       }
 
-      ctx.beginPath();
-      ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
-      if (bn.category === 'surprise') {
-        const hue = (performance.now() * 0.15) % 360;
-        ctx.fillStyle = `hsl(${hue}, 85%, 28%)`;
-        ctx.strokeStyle = `hsl(${hue}, 95%, 70%)`;
-      } else if (bn.category === 'negative') {
-        ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
-        ctx.strokeStyle = '#ef4444';
-      } else {
-        ctx.fillStyle = 'rgba(15, 35, 28, 0.92)';
-        ctx.strokeStyle = bn.color;
-      }
-      ctx.lineWidth = 2.5;
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 13px system-ui, sans-serif';
+      // Emoji / etiqueta grande sin círculo relleno que tape espacio
+      ctx.save();
+      ctx.font = 'bold 24px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(bn.icon, bn.x, bn.y);
+      ctx.fillStyle = bn.category === 'surprise'
+        ? `hsl(${(performance.now() * 0.18) % 360}, 95%, 68%)`
+        : bn.color;
       ctx.fillText(bn.icon, bn.x, bn.y);
+      ctx.restore();
     }
 
     function drawGame() {
@@ -1338,13 +1745,13 @@
             const ent = entities.find((e) => e.id === owner);
             if (ent) {
               ctx.fillStyle = ent.color + 'cc';
-              ctx.fillRect(c * CELL_W, r * CELL_H, CELL_W + 0.5, CELL_H + 0.5);
+              ctx.fillRect(c * CELL_W, r * CELL_H, CELL_W + 0.6, CELL_H + 0.6);
             }
           }
         }
       }
 
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.2)';
       ctx.lineWidth = 1;
       for (let c = 1; c < COLS; c++) {
         ctx.beginPath();
@@ -1361,10 +1768,10 @@
 
       bonuses.forEach(drawBonusRing);
 
+      // Balas de tamaño uniforme (x2 / x4 suben cadencia, no tamaño)
       bullets.forEach((b) => {
-        const rad = 5 + (b.power - 1) * 0.8;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
         ctx.fill();
         ctx.lineWidth = 2.5;
@@ -1381,41 +1788,46 @@
           ctx.stroke();
         }
 
-        if (ent.powerTimer > 0) {
-          const ratio = ent.powerTimer / (ent.powerMult === 4 ? 5.0 : 6.0);
+        // Anillo de tiros restantes de bonus activo
+        if (ent.bonusShotsLeft > 0) {
+          const ratio = ent.bonusShotsLeft / 5;
           ctx.beginPath();
-          ctx.arc(ent.x, ent.y, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.arc(ent.x, ent.y, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
           ctx.strokeStyle = '#facc15';
           ctx.lineWidth = 3.5;
           ctx.stroke();
         }
 
-        if (ent.shieldTimer > 0) {
-          const ratio = ent.shieldTimer / 6.0;
+        // Anillo de escudo por 5 impactos
+        if (ent.shieldHits > 0) {
+          const ratio = ent.shieldHits / 5;
           ctx.beginPath();
-          ctx.arc(ent.x, ent.y, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
-          ctx.strokeStyle = '#93c5fd';
-          ctx.lineWidth = 3;
+          ctx.arc(ent.x, ent.y, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.strokeStyle = '#60a5fa';
+          ctx.lineWidth = 3.5;
           ctx.stroke();
         }
+
+        const isHurt = ent.hurtFlashTimer > 0;
 
         ctx.save();
         ctx.translate(ent.x, ent.y);
         ctx.rotate(ent.angle);
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = isHurt ? '#7f1d1d' : '#0f172a';
         ctx.fillRect(0, -6, 26, 12);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isHurt ? '#ef4444' : '#ffffff';
         ctx.fillRect(2, -3.5, 22, 7);
         ctx.restore();
 
         ctx.beginPath();
         ctx.arc(ent.x, ent.y, 15, 0, Math.PI * 2);
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = isHurt ? '#dc2626' : '#0f172a';
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = isHurt ? '#fecaca' : '#ffffff';
         ctx.stroke();
 
+        // Iniciales arriba
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(ent.x - 20, ent.y - 33, 40, 14);
         ctx.fillStyle = '#ffffff';
@@ -1423,28 +1835,32 @@
         ctx.textAlign = 'center';
         ctx.fillText(ent.tag, ent.x, ent.y - 23);
 
+        // Estado activo arriba del nombre
         let statusText = '';
-        if (ent.freezeTimer > 0) statusText = `❄️ ${ent.freezeTimer.toFixed(1)}s`;
-        else if (ent.slowTimer > 0) statusText = `🐌 ${ent.slowTimer.toFixed(1)}s`;
-        else if (ent.chaosTimer > 0) statusText = `😵‍💫 ${ent.chaosTimer.toFixed(1)}s`;
-        else if (ent.powerTimer > 0) statusText = `x${ent.powerMult} ${ent.powerTimer.toFixed(1)}s`;
+        if (ent.debuffTurnsLeft > 0) {
+          const icon = ent.debuffType === 'freeze' ? '❄️' : (ent.debuffType === 'slow' ? '🐌' : '😵‍💫');
+          statusText = `${icon} ${ent.debuffTurnsLeft}`;
+        } else if (ent.bonusShotsLeft > 0) {
+          const bIcon = ent.bonusMode === 'burst' ? '+3' : (ent.bonusMode === 'shrapnel' ? '💥' : `x${ent.powerMult}`);
+          statusText = `${bIcon} (${ent.bonusShotsLeft})`;
+        } else if (ent.shieldHits > 0) {
+          statusText = `🛡️ ${ent.shieldHits}/5`;
+        }
 
         if (statusText) {
           ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-          ctx.fillRect(ent.x - 24, ent.y - 49, 48, 13);
+          ctx.fillRect(ent.x - 25, ent.y - 49, 50, 13);
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 9px system-ui, sans-serif';
           ctx.fillText(statusText, ent.x, ent.y - 40);
         }
 
-        const cadRatio = Math.min(1, ent.cadenceMult / 2.2);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(ent.x - 19, ent.y + 18, 38, 16);
-        ctx.fillStyle = ent.cadenceMult >= 1 ? '#22c55e' : '#ef4444';
-        ctx.fillRect(ent.x - 17, ent.y + 20, 34 * cadRatio, 4);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 9px system-ui, sans-serif';
-        ctx.fillText(`${ent.cadenceMult.toFixed(1)}x`, ent.x, ent.y + 32);
+        // Número de tiro / cadencia debajo de la torre (sin barra, de 0 a 4)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(ent.x - 16, ent.y + 18, 32, 14);
+        ctx.fillStyle = ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText(ent.cadenceMult.toFixed(1), ent.x, ent.y + 28);
       });
 
       particles.forEach((p) => {
@@ -1487,62 +1903,266 @@
       setAimFromPointer(e);
     }, { passive: true });
 
-    function connectPeer(targetRoom) {
+    // --- Red P2P real con PeerJS (Host autoritativo + Clientes) ---
+    function broadcastToClients(payload) {
+      clientConns.forEach((conn) => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (_) {}
+        }
+      });
+    }
+
+    function broadcastLobbyState() {
+      if (!isHost) return;
+      broadcastToClients({
+        type: 'lobby_state',
+        mode: modeSelect.value,
+        botLevel: botLevelSelect.value,
+        botsCount: botsCountSelect.value,
+        duration: durationSelect.value,
+        entities: entities.map((e) => ({
+          id: e.id,
+          tag: e.tag,
+          isBot: e.isBot,
+          botLevel: e.botLevel,
+          ready: e.ready,
+          team: e.team,
+          color: e.color,
+          x: e.x,
+          y: e.y,
+          angle: e.angle
+        }))
+      });
+    }
+
+    function broadcastMatchState(ended = false) {
+      if (!isHost) return;
+      broadcastToClients({
+        type: 'match_state',
+        matchRunning,
+        ended,
+        matchTimeLeft,
+        grid,
+        entities,
+        bullets,
+        bonuses
+      });
+    }
+
+    function sendClientHelloOrReady() {
+      if (isHost || !hostConn || !hostConn.open) return;
+      const tag = sanitizeInitials(initialsInput.value);
+      try {
+        hostConn.send({
+          type: 'client_hello',
+          id: localId,
+          tag,
+          ready: localReady
+        });
+      } catch (_) {}
+    }
+
+    function sendClientInput() {
+      if (isHost || !hostConn || !hostConn.open) return;
+      const me = entities.find((e) => e.id === localId);
+      if (!me) return;
+      try {
+        hostConn.send({
+          type: 'client_input',
+          id: localId,
+          aimX: me.aimX,
+          aimY: me.aimY
+        });
+      } catch (_) {}
+    }
+
+    function setupHostPeer(code) {
       if (peer) {
         try { peer.destroy(); } catch (_) {}
       }
-      const code = targetRoom || randomRoomCode();
+      clientConns.clear();
+      remotePlayers.clear();
+      isHost = true;
       applyRoomCodeUI(code);
 
       const url = new URL(window.location.href);
       url.searchParams.set('sala', code);
       window.history.replaceState({}, '', url.toString());
 
-      const peerId = isHost ? `cc_room_${code}` : undefined;
-      peer = new Peer(peerId);
+      connBadge.textContent = 'Creando sala...';
+      connBadge.classList.remove('hidden');
+
+      peer = new Peer(`cc_room_${code}`, { debug: 0 });
 
       peer.on('open', () => {
-        if (!isHost) {
-          const conn = peer.connect(`cc_room_${code}`);
-          connections = [conn];
-          conn.on('open', () => {
-            showToast(`Conectado a sala ${code}`);
-          });
-        } else {
-          showToast(`Sala ${code} lista`);
-        }
+        connBadge.textContent = '🟢 Anfitrión';
+        buildEntities();
+        showToast(`Sala ${code} creada — comparte el enlace`);
       });
 
       peer.on('connection', (conn) => {
-        connections.push(conn);
-        showToast('Un compañero se unió a la sala');
+        conn.on('open', () => {
+          clientConns.set(conn.peer, conn);
+          broadcastLobbyState();
+        });
+
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'client_hello') {
+            remotePlayers.set(msg.id, {
+              id: msg.id,
+              tag: sanitizeInitials(msg.tag),
+              ready: !!msg.ready,
+              aimX: 360,
+              aimY: 270
+            });
+            conn._playerId = msg.id;
+            if (!matchRunning) {
+              buildEntities();
+              broadcastLobbyState();
+            }
+            showToast(`👋 ${sanitizeInitials(msg.tag)} entró a la sala`);
+          } else if (msg.type === 'client_input') {
+            const rp = remotePlayers.get(msg.id);
+            if (rp) {
+              rp.aimX = msg.aimX;
+              rp.aimY = msg.aimY;
+            }
+            const ent = entities.find((e) => e.id === msg.id);
+            if (ent) {
+              ent.aimX = msg.aimX;
+              ent.aimY = msg.aimY;
+            }
+          }
+        });
+
+        conn.on('close', () => {
+          clientConns.delete(conn.peer);
+          if (conn._playerId) {
+            remotePlayers.delete(conn._playerId);
+            if (!matchRunning) {
+              buildEntities();
+              broadcastLobbyState();
+            }
+          }
+        });
       });
 
-      peer.on('error', () => {
-        showToast('Modo local/P2P listo — puedes jugar ya');
+      peer.on('error', (err) => {
+        if (err && err.type === 'unavailable-id') {
+          const fresh = randomRoomCode();
+          setupHostPeer(fresh);
+        } else {
+          connBadge.textContent = '🟡 Local';
+          showToast('Red P2P ocupada — jugando en modo local');
+        }
       });
     }
 
-    createRoomBtn.addEventListener('click', () => {
-      isHost = true;
-      buildEntities();
-      connectPeer(randomRoomCode());
-    });
-
-    joinRoomBtn.addEventListener('click', () => {
-      const code = (roomInput.value || '').replace(/\D/g, '').slice(0, 6);
-      if (code.length !== 6) {
-        showToast('Escribe el código de 6 dígitos');
-        return;
+    function setupClientPeer(code) {
+      if (peer) {
+        try { peer.destroy(); } catch (_) {}
       }
+      clientConns.clear();
+      remotePlayers.clear();
       isHost = false;
-      buildEntities();
-      connectPeer(code);
-    });
+      applyRoomCodeUI(code);
 
-    startMatchBtn.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', code);
+      window.history.replaceState({}, '', url.toString());
+
+      connBadge.textContent = 'Conectando...';
+      connBadge.classList.remove('hidden');
+
+      peer = new Peer(undefined, { debug: 0 });
+
+      peer.on('open', () => {
+        hostConn = peer.connect(`cc_room_${code}`, { reliable: true });
+
+        hostConn.on('open', () => {
+          connBadge.textContent = '🟢 Conectado';
+          sendClientHelloOrReady();
+          showToast(`Conectado a la sala ${code}`);
+        });
+
+        hostConn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'lobby_state') {
+            modeSelect.value = msg.mode;
+            botLevelSelect.value = msg.botLevel;
+            botsCountSelect.value = msg.botsCount;
+            durationSelect.value = msg.duration;
+            entities = msg.entities.map((e) => ({
+              ...e,
+              aimX: 360,
+              aimY: 270,
+              baseCadence: 1.0,
+              cadenceMult: 1.0,
+              powerMult: 1,
+              bonusShotsLeft: 0,
+              bonusMode: null,
+              shieldHits: 0,
+              debuffType: null,
+              debuffTurnsLeft: 0,
+              hurtFlashTimer: 0
+            }));
+            assignInitialFullTerritory();
+            renderLobbyList();
+            renderDynamicGuide();
+            evaluateLobbyStartReadiness();
+            renderDominanceBar();
+          } else if (msg.type === 'match_state') {
+            const wasRunning = matchRunning;
+            matchRunning = msg.matchRunning;
+            matchTimeLeft = msg.matchTimeLeft;
+            grid = msg.grid;
+            const localMe = entities.find((e) => e.id === localId);
+            const keepAimX = localMe ? localMe.aimX : 360;
+            const keepAimY = localMe ? localMe.aimY : 270;
+            entities = msg.entities;
+            const updatedMe = entities.find((e) => e.id === localId);
+            if (updatedMe) {
+              updatedMe.aimX = keepAimX;
+              updatedMe.aimY = keepAimY;
+            }
+            bullets = msg.bullets;
+            bonuses = msg.bonuses;
+
+            const ceilSec = Math.ceil(matchTimeLeft);
+            const mins = Math.floor(ceilSec / 60);
+            const secs = ceilSec % 60;
+            timerText.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            timerBadge.classList.remove('hidden');
+            timerBadge.classList.toggle('urgent', matchTimeLeft <= 5.0 && matchTimeLeft > 0);
+
+            if (!wasRunning && matchRunning) {
+              lobbyOverlay.classList.add('hidden');
+              playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
+            }
+            if (msg.ended) {
+              lobbyOverlay.classList.remove('hidden');
+              playMatchEndSound();
+            }
+            renderDominanceBar();
+          }
+        });
+
+        hostConn.on('close', () => {
+          connBadge.textContent = '🔴 Desconectado';
+          showToast('Se perdió la conexión con el anfitrión');
+        });
+      });
+
+      peer.on('error', () => {
+        connBadge.textContent = '🔴 No encontrada';
+        showToast(`No se encontró la sala ${code}. Verifica el código.`);
+      });
+    }
+
+    function startMatchFromHost() {
       ensureAudioContext();
-      const currentCode = (roomInput.value || '').replace(/\D/g, '').slice(0, 6);
+      const currentCode = sanitizeRoomCode(roomInput.value);
       applyRoomCodeUI(currentCode.length === 6 ? currentCode : randomRoomCode());
 
       buildEntities();
@@ -1550,24 +2170,54 @@
       tenSecAlertTriggered = false;
       lastWholeSecond = -1;
       tickToggle = true;
+      lobbyAutoCountdown = null;
       timerBadge.classList.remove('urgent');
       timerBadge.classList.remove('hidden');
       matchRunning = true;
       lobbyOverlay.classList.add('hidden');
       playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
       showToast('¡A conquistar el mapa!');
+      broadcastMatchState(false);
+    }
+
+    createRoomBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      const code = randomRoomCode();
+      setupHostPeer(code);
+    });
+
+    joinRoomBtn.addEventListener('click', () => {
+      ensureAudioContext();
+      const code = sanitizeRoomCode(roomInput.value);
+      if (code.length !== 6) {
+        showToast('Escribe el código alfanumérico de 6 caracteres');
+        return;
+      }
+      setupClientPeer(code);
+    });
+
+    startMatchBtn.addEventListener('click', () => {
+      if (!isHost) return;
+      startMatchFromHost();
     });
 
     openLobbyBtn.addEventListener('click', () => {
       matchRunning = false;
       timerBadge.classList.remove('urgent');
       renderLobbyList();
+      renderDynamicGuide();
+      evaluateLobbyStartReadiness();
       lobbyOverlay.classList.remove('hidden');
+      if (isHost) broadcastLobbyState();
     });
 
-    [modeSelect, botLevelSelect, botsCountSelect].forEach((el) => {
+    [modeSelect, botLevelSelect, botsCountSelect, durationSelect].forEach((el) => {
       el.addEventListener('change', () => {
-        if (!matchRunning) buildEntities();
+        renderDynamicGuide();
+        if (!matchRunning) {
+          buildEntities();
+          if (isHost) broadcastLobbyState();
+        }
       });
     });
 
