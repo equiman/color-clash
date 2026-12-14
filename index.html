@@ -82,38 +82,56 @@
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
-    .dom-row {
+    .dom-progress-track {
       width: 100%;
-      height: 22px;
+      height: 8px;
       border-radius: 999px;
       overflow: hidden;
       display: flex;
       background: #1e293b;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
-    .dom-seg {
+    .dom-progress-slice {
       height: 100%;
+      transition: width 0.12s linear;
+    }
+
+    .dom-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .dom-grid.two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dom-chip {
+      height: 22px;
+      border-radius: 999px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.72rem;
+      gap: 3px;
+      font-size: clamp(0.64rem, 2.6vw, 0.74rem);
       font-weight: 800;
       color: #ffffff;
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
       white-space: nowrap;
       overflow: hidden;
-      transition: width 0.12s linear;
-      padding: 0 5px;
-      border-right: 1px solid rgba(15, 23, 42, 0.45);
+      padding: 0 4px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
     }
 
-    .dom-seg:last-child {
-      border-right: none;
+    .dom-chip.leader {
+      border: 1.5px solid #fde047;
+      box-shadow: 0 0 8px rgba(253, 224, 71, 0.45);
     }
 
     .btn {
@@ -1457,10 +1475,15 @@
         });
         const redPct = Math.round((redCount / totalCells) * 100);
         const bluePct = Math.max(0, 100 - redPct);
+        const redWins = redPct >= bluePct;
         dominanceBarEl.innerHTML = `
-          <div class="dom-row">
-            <div class="dom-seg" style="width:${redPct}%;background:#ef4444;">ROJO ${redPct}%</div>
-            <div class="dom-seg" style="width:${bluePct}%;background:#3b82f6;">AZUL ${bluePct}%</div>
+          <div class="dom-progress-track">
+            <div class="dom-progress-slice" style="width:${redPct}%;background:#ef4444;"></div>
+            <div class="dom-progress-slice" style="width:${bluePct}%;background:#3b82f6;"></div>
+          </div>
+          <div class="dom-grid two-cols">
+            <div class="dom-chip ${redWins ? 'leader' : ''}" style="background:#ef4444;">${redWins ? '👑 ' : ''}ROJO ${redPct}%</div>
+            <div class="dom-chip ${!redWins ? 'leader' : ''}" style="background:#3b82f6;">${!redWins ? '👑 ' : ''}AZUL ${bluePct}%</div>
           </div>
         `;
         return;
@@ -1482,20 +1505,21 @@
         };
       }).sort((a, b) => b.pct - a.pct);
 
-      const rowsHtml = [];
-      for (let i = 0; i < rankedItems.length; i += 4) {
-        const chunk = rankedItems.slice(i, i + 4);
-        const rowSum = chunk.reduce((acc, item) => acc + Math.max(1, item.pct), 0);
-        const segs = chunk.map((item, cIdx) => {
-          const rankNum = i + cIdx + 1;
-          const medal = rankNum === 1 ? '👑 ' : '';
-          const visualWidth = (Math.max(1, item.pct) / rowSum) * 100;
-          return `<div class="dom-seg" style="width:${visualWidth.toFixed(2)}%;background:${item.color};">${medal}${item.tag} ${item.pct}%</div>`;
-        }).join('');
-        rowsHtml.push(`<div class="dom-row">${segs}</div>`);
-      }
+      const slicesHtml = rankedItems
+        .map((item) => `<div class="dom-progress-slice" style="width:${item.pct}%;background:${item.color};"></div>`)
+        .join('');
 
-      dominanceBarEl.innerHTML = rowsHtml.join('');
+      const gridClass = rankedItems.length <= 2 ? 'dom-grid two-cols' : 'dom-grid';
+      const chipsHtml = rankedItems.map((item, idx) => {
+        const isLeader = idx === 0;
+        const prefix = isLeader ? '👑' : `${idx + 1}.`;
+        return `<div class="dom-chip ${isLeader ? 'leader' : ''}" style="background:${item.color};">${prefix} ${item.tag} ${item.pct}%</div>`;
+      }).join('');
+
+      dominanceBarEl.innerHTML = `
+        <div class="dom-progress-track">${slicesHtml}</div>
+        <div class="${gridClass}">${chipsHtml}</div>
+      `;
     }
 
     function paintRadius(cx, cy, radius, ownerId, forceOverwrite = false) {
