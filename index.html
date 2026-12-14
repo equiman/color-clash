@@ -557,7 +557,7 @@
       x2:       { label: 'Cadencia x2',    icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros.' },
       x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (se acumula con x2).' },
       burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 5 tiros.' },
-      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla en el bonus disparando 8 balas en 360°.' },
+      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla al instante (1 solo turno) en el lugar del bonus disparando 8 balas en 360°.' },
       bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Explota en el bonus pintando un radio de 5 bloques de tu color.' },
       shield:   { label: 'Escudo (5)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul de 5 golpes de grosor; bloquea ataques y restaura cadencia < 1.' },
       freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 5 turnos.' },
@@ -1208,6 +1208,31 @@
       return counts;
     }
 
+    function renderActiveEffectsDock() {
+      if (!activeEffectsDock) return;
+      const me = entities.find((e) => e.id === localId);
+      if (!me || !matchRunning) {
+        activeEffectsDock.innerHTML = '';
+        return;
+      }
+
+      const chips = [];
+      if (me.shieldHits > 0) {
+        const meta = BONUS_EFFECT_META.shield;
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} Escudo (${me.shieldHits}/5)</div>`);
+      }
+      if (me.bonusShotsLeft > 0 && me.bonusMode && BONUS_EFFECT_META[me.bonusMode]) {
+        const meta = BONUS_EFFECT_META[me.bonusMode];
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} ${meta.label} (${me.bonusShotsLeft} tiros)</div>`);
+      }
+      if (me.debuffTurnsLeft > 0 && me.debuffType && BONUS_EFFECT_META[me.debuffType]) {
+        const meta = BONUS_EFFECT_META[me.debuffType];
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} ${meta.label} (${me.debuffTurnsLeft} turnos)</div>`);
+      }
+
+      activeEffectsDock.innerHTML = chips.join('');
+    }
+
     function renderDominanceBar() {
       const counts = computeTerritoryCounts();
       const totalCells = ROWS * COLS;
@@ -1680,6 +1705,7 @@
         });
         showToast(`🏆 Ganó ${bestEnt ? bestEnt.tag : 'la partida'}`);
         lobbyOverlay.classList.remove('hidden');
+        renderActiveEffectsDock();
         broadcastMatchState(true);
         return;
       }
@@ -2243,6 +2269,7 @@
         }
         if (msg.ended) {
           lobbyOverlay.classList.remove('hidden');
+        renderActiveEffectsDock();
           playMatchEndSound();
         }
         renderDominanceBar();
@@ -2595,6 +2622,7 @@
       renderDynamicGuide();
       evaluateLobbyStartReadiness();
       lobbyOverlay.classList.remove('hidden');
+        renderActiveEffectsDock();
       if (isHost) broadcastLobbyState();
     });
 
