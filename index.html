@@ -562,7 +562,6 @@
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="roomInput" type="text" maxlength="6" placeholder="A9K4M2" style="letter-spacing:2px;font-weight:800;text-transform:uppercase;" />
             <button id="randomRoomBtn" class="btn secondary icon-btn" type="button" title="Generar código único">🎲</button>
-            <button id="copyRoomBtn" class="btn secondary icon-btn" type="button" title="Copiar código y enlace">📋</button>
           </div>
         </div>
       </div>
@@ -694,7 +693,6 @@
     const initialsInput = document.getElementById('initialsInput');
     const roomInput = document.getElementById('roomInput');
     const randomRoomBtn = document.getElementById('randomRoomBtn');
-    const copyRoomBtn = document.getElementById('copyRoomBtn');
     const soundToggleBtn = document.getElementById('soundToggleBtn');
     const modeSelect = document.getElementById('modeSelect');
     const botLevelSelect = document.getElementById('botLevelSelect');
@@ -1183,7 +1181,6 @@
       showToast(`🎲 Nuevo código de sala: ${newCode}`);
     });
 
-    copyRoomBtn.addEventListener('click', copyRoomShareInfo);
     shareBtn.addEventListener('click', copyRoomShareInfo);
 
     initialsInput.addEventListener('input', () => {
@@ -2940,7 +2937,7 @@
         connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
         buildEntities();
         broadcastLobbyState();
-        showToast(`Sala ${code} lista — comparte código o enlace`);
+        showToast(`🔗 Enlace copiado para compartirlo (Sala ${code})`);
       });
 
       peer.on('connection', (conn) => {
@@ -3148,10 +3145,23 @@
       broadcastMatchState(false);
     }
 
-    createRoomBtn.addEventListener('click', () => {
+    async function copyRoomInviteLink(code) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', code);
+      try {
+        window.history.replaceState({}, '', url.toString());
+      } catch (_) {}
+      try {
+        await navigator.clipboard.writeText(url.toString());
+      } catch (_) {}
+    }
+
+    createRoomBtn.addEventListener('click', async () => {
       ensureAudioContext();
       const code = randomRoomCode();
       setupHostPeer(code);
+      await copyRoomInviteLink(code);
+      showToast(`🔗 Enlace copiado para compartirlo (Sala ${code})`);
     });
 
     joinRoomBtn.addEventListener('click', () => {
