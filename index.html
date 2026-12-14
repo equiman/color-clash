@@ -704,9 +704,9 @@
       freeze:      { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
       slow:        { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
       chaos:       { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      annihilator: { label: 'Suerte', icon: '🍀', color: '#facc15', desc: 'Ítem móvil de suerte. Positiva: quien lo activa ataca al jugador (o rival de equipo) con mayor % y lo deja congelado sin escudo. Negativa: el de menor % (o del otro equipo) te ataca y activa tu escudo.' },
+      annihilator: { label: 'Aniquilador', icon: '⚡', color: '#facc15', desc: 'Rayo láser aniquilador móvil. Positiva: quien lo activa ataca con rayo láser al jugador (o rival de equipo) con mayor % y lo deja congelado sin escudo. Negativa: el de menor % (o del otro equipo) te ataca con rayo láser y activa tu escudo.' },
       stink:       { label: 'Bomba Apestosa', icon: '💩',  color: '#92400e', desc: 'Ítem café móvil; al activarse explota 3x3 alrededor de la torreta con color rival. Si hay escudo, lo rompe sin extenderse.' },
-      dice:        { label: 'Casino', icon: '🎲', color: '#38bdf8', desc: 'Ítem móvil tipo casino: se desplaza por el mapa; 50% otorga una ventaja activa al ganador y 50% lanza un sabotaje activo al de menor participación.' }
+      dice:        { label: 'Aleatorio', icon: '🎲', color: '#38bdf8', desc: 'Ítem aleatorio móvil: se desplaza por el mapa; 50% otorga una ventaja activa al ganador y 50% lanza un sabotaje activo al de menor participación.' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -726,8 +726,8 @@
     ];
 
     const LUCK_BONUS_TYPES = [
-      { kind: 'luck', code: 'dice', label: 'CASINO', icon: '🎲', color: BONUS_EFFECT_META.dice.color },
-      { kind: 'luck', code: 'annihilator', label: 'SUERTE', icon: '🍀', color: BONUS_EFFECT_META.annihilator.color }
+      { kind: 'luck', code: 'dice', label: 'ALEATORIO', icon: '🎲', color: BONUS_EFFECT_META.dice.color },
+      { kind: 'luck', code: 'annihilator', label: 'ANIQUILADOR', icon: '⚡', color: BONUS_EFFECT_META.annihilator.color }
     ];
 
     let activeGuideTab = 'rules';
@@ -1187,7 +1187,7 @@
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'rules' ? 'active' : ''}" data-guide-tab="rules">📜 Reglas</button>
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'pos' ? 'active' : ''}" data-guide-tab="pos">⚡ Ventajas</button>
           <button type="button" class="guide-tab-btn ${activeGuideTab === 'neg' ? 'active' : ''}" data-guide-tab="neg">☠️ Sabotajes</button>
-          <button type="button" class="guide-tab-btn ${activeGuideTab === 'surprise' ? 'active' : ''}" data-guide-tab="surprise">🎰 Casino &amp; 🍀 Suerte</button>
+          <button type="button" class="guide-tab-btn ${activeGuideTab === 'surprise' ? 'active' : ''}" data-guide-tab="surprise">🍀 Suerte</button>
         </div>
       `;
 
@@ -1268,7 +1268,7 @@
           `;
         }).join('');
         tabBody = `
-          <div style="margin-bottom:6px;color:#bae6fd;">Ítems móviles de <strong>Casino</strong> y <strong>Suerte</strong> en el campo. Toca cada tarjeta para activarla o desactivarla:</div>
+          <div style="margin-bottom:6px;color:#bae6fd;">Grupo <strong>Suerte</strong> (ítems móviles en el campo). Toca cada tarjeta para activarla o desactivarla:</div>
           <div class="bonus-pill-list" style="grid-template-columns: 1fr;">${luckItems}</div>
         `;
       }
@@ -2382,10 +2382,10 @@
         });
 
         const modeTxt = isPositiveLuck
-          ? `🍀 SUERTE de ${attacker.tag} congela SIN escudo a ${target.tag} (mayor %)`
+          ? `⚡ RAYO ANIQUILADOR de ${attacker.tag} congela SIN escudo a ${target.tag} (mayor %)`
           : (isNegativeLuck
-            ? `🍀 TRAMPA de ${attacker.tag} (menor %) ataca a ${target.tag} y activa ESCUDO`
-            : `🍀 ${attacker.tag} → ${target.tag}`);
+            ? `⚡ RAYO ANIQUILADOR de ${attacker.tag} (menor %) ataca a ${target.tag} y activa ESCUDO`
+            : `⚡ ${attacker.tag} → ${target.tag}`);
         showToast(`${modeTxt} (${sourceLabel})`, '#facc15', true);
       } else if (effectCode === 'stink') {
         const enemyOwner = resolveStinkEnemyOwner(target);
@@ -2458,8 +2458,8 @@
         if (isGood) {
           const highestEnemy = pickHighestPctRival(activator);
           if (!highestEnemy) return;
-          showToast(`🍀 SUERTE de ${activator.tag} → ataca a ${highestEnemy.tag} (mayor %) con FREEZE sin escudo`, activator.color, true);
-          setTimeout(() => applyEffectToEntity(highestEnemy, 'annihilator', 'SUERTE 🍀', {
+          showToast(`⚡ RAYO ANIQUILADOR de ${activator.tag} → ataca a ${highestEnemy.tag} (mayor %) con FREEZE sin escudo`, activator.color, true);
+          setTimeout(() => applyEffectToEntity(highestEnemy, 'annihilator', 'ANIQUILADOR ⚡', {
             x: bonus.x,
             y: bonus.y,
             luckPolarity: 'positive',
@@ -2468,8 +2468,8 @@
         } else {
           const lowestRival = pickAnnihilatorSourceEntity(activator);
           if (!lowestRival) return;
-          showToast(`🍀 TRAMPA de ${activator.tag} → ${lowestRival.tag} (menor %) te ataca y activa tu ESCUDO`, '#facc15', true);
-          setTimeout(() => applyEffectToEntity(activator, 'annihilator', 'SUERTE 🍀', {
+          showToast(`⚡ RAYO ANIQUILADOR de ${activator.tag} → ${lowestRival.tag} (menor %) te ataca y activa tu ESCUDO`, '#facc15', true);
+          setTimeout(() => applyEffectToEntity(activator, 'annihilator', 'ANIQUILADOR ⚡', {
             x: bonus.x,
             y: bonus.y,
             luckPolarity: 'negative',
