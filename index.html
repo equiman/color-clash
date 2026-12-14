@@ -3654,30 +3654,44 @@
           ctx.stroke();
         }
 
-        // Anillo exterior de escudo: 2 golpes = doble aro grueso y brillante; 1 golpe = aro fino y punteado (frágil)
+        // Escudo visible con alto contraste sobre cualquier color (incluyendo azul):
+        // halo/sombra oscuro + aro blanco/plata brillante para que destaque incluso si el usuario es azul
         if (ent.shieldHits >= 2) {
           ctx.save();
-          ctx.shadowColor = 'rgba(96, 165, 250, 0.85)';
-          ctx.shadowBlur = 10;
           ctx.beginPath();
-          ctx.arc(ent.x, ent.y, 25, 0, Math.PI * 2);
-          ctx.strokeStyle = '#60a5fa';
-          ctx.lineWidth = 4.5;
+          ctx.arc(ent.x, ent.y, 25.5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.88)';
+          ctx.lineWidth = 7.5;
           ctx.stroke();
 
+          ctx.shadowColor = 'rgba(248, 250, 252, 0.95)';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y, 25.5, 0, Math.PI * 2);
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 4.2;
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
           ctx.beginPath();
           ctx.arc(ent.x, ent.y, 21.5, 0, Math.PI * 2);
-          ctx.strokeStyle = '#bfdbfe';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.8;
           ctx.stroke();
           ctx.restore();
         } else if (ent.shieldHits === 1) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(ent.x, ent.y, 24, 0, Math.PI * 2);
-          ctx.setLineDash([5, 4]);
-          ctx.strokeStyle = 'rgba(147, 197, 253, 0.78)';
-          ctx.lineWidth = 1.6;
+          ctx.arc(ent.x, ent.y, 24.5, 0, Math.PI * 2);
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          ctx.shadowColor = 'rgba(248, 250, 252, 0.9)';
+          ctx.shadowBlur = 8;
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 2.4;
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.restore();
