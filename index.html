@@ -310,6 +310,66 @@
       min-height: 0;
     }
 
+    .victory-banner {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 15, 25, 0.92);
+      backdrop-filter: blur(6px);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      border-radius: 16px;
+      padding: 12px 18px;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.68);
+      z-index: 22;
+      text-align: center;
+      min-width: 260px;
+      max-width: 92%;
+      pointer-events: auto;
+    }
+
+    .victory-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .victory-ranking {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 8px 0;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .victory-rank-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .victory-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
     canvas {
       max-width: 100%;
       max-height: 100%;
@@ -444,6 +504,14 @@
 
   <div class="arena-wrap">
     <canvas id="gameCanvas" width="720" height="540"></canvas>
+    <div id="victoryBanner" class="victory-banner hidden">
+      <div id="victoryTitle" class="victory-title">🏆 Victoria</div>
+      <div id="victoryRanking" class="victory-ranking"></div>
+      <div class="victory-footer">
+        <span id="victoryCountdownText">Volviendo a la sala en 30s...</span>
+        <button id="returnLobbyNowBtn" class="btn small" type="button">Ir a sala</button>
+      </div>
+    </div>
   </div>
 
   <div id="activeEffectsDock" class="active-effects-dock"></div>
@@ -613,6 +681,11 @@
     const timerBadge = document.getElementById('timerBadge');
     const timerText = document.getElementById('timerText');
     const activeEffectsDock = document.getElementById('activeEffectsDock');
+    const victoryBanner = document.getElementById('victoryBanner');
+    const victoryTitle = document.getElementById('victoryTitle');
+    const victoryRanking = document.getElementById('victoryRanking');
+    const victoryCountdownText = document.getElementById('victoryCountdownText');
+    const returnLobbyNowBtn = document.getElementById('returnLobbyNowBtn');
     const toastEl = document.getElementById('toast');
 
     // --- Motor de audio Web Audio API ---
@@ -803,7 +876,13 @@
     let bonuses = [];
     let particles = [];
 
+    const POST_MATCH_DISPLAY_SECONDS = 30;
+    const DISCONNECT_GRACE_TURNS = 10;
+
     let matchRunning = false;
+    let postMatchActive = false;
+    let postMatchTimeLeft = 0;
+    let lastVictorySummary = null;
     let matchTimeLeft = 120;
     let tenSecAlertTriggered = false;
     let lastWholeSecond = -1;
@@ -1179,7 +1258,11 @@
           continuousHitStreak: 0,
           timeSinceLastHit: 999,
           activeBonusColor: null,
-          botThinkTimer: Math.random() * 0.25
+          botThinkTimer: Math.random() * 0.25,
+          reconnecting: false,
+          disconnectTurnsLeft: 0,
+          disconnectTurnAccum: 0,
+          disconnected: false
         };
       });
 
@@ -1193,6 +1276,100 @@
       evaluateLobbyStartReadiness();
       renderDominanceBar();
     }
+
+    function buildVictorySummary() {
+      const counts = computeTerritoryCounts();
+      const totalCells = ROWS * COLS;
+
+      if (modeSelect.value === 'teams') {
+        let redCount = 0;
+        let blueCount = 0;
+        entities.forEach((e) => {
+          if (e.team === 'RED') redCount += counts[e.id] || 0;
+          if (e.team === 'BLUE') blueCount += counts[e.id] || 0;
+        });
+        const redPct = Math.round((redCount / totalCells) * 100);
+        const bluePct = Math.max(0, 100 - redPct);
+        const redWon = redCount >= blueCount;
+        return {
+          winnerLabel: redWon ? `EQUIPO ROJO (${redPct}%)` : `EQUIPO AZUL (${bluePct}%)`,
+          winnerColor: redWon ? '#ef4444' : '#3b82f6',
+          ranking: [
+            { tag: 'ROJO', color: '#ef4444', pct: redPct, disconnected: false },
+            { tag: 'AZUL', color: '#3b82f6', pct: bluePct, disconnected: false }
+          ]
+        };
+      }
+
+      const ranked = entities
+        .map((e) => ({
+          id: e.id,
+          tag: e.tag,
+          color: e.color,
+          pct: Math.round(((counts[e.id] || 0) / totalCells) * 100),
+          disconnected: !!e.disconnected
+        }))
+        .sort((a, b) => b.pct - a.pct);
+
+      const top = ranked[0] || { tag: 'Nadie', color: '#38bdf8', pct: 0 };
+      return {
+        winnerLabel: `${top.tag} (${top.pct}%)`,
+        winnerColor: top.color,
+        ranking: ranked
+      };
+    }
+
+    function showVictoryInArena(summary, secondsLeft = POST_MATCH_DISPLAY_SECONDS) {
+      if (!summary) return;
+      lastVictorySummary = summary;
+      victoryBanner.style.borderColor = summary.winnerColor;
+      victoryTitle.innerHTML = `<span>🏆 ¡Victoria de</span> <span style="color:${summary.winnerColor};">${summary.winnerLabel}</span><span>!</span>`;
+      victoryRanking.innerHTML = summary.ranking
+        .map((r, idx) => {
+          const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+          const offlineMark = r.disconnected ? ' 📡✕' : '';
+          return `<span class="victory-rank-pill" style="border-color:${r.color};">
+            <span>${medal}</span>
+            <span class="dot" style="background:${r.color};margin-right:2px;"></span>
+            <span>${r.tag}${offlineMark}: ${r.pct}%</span>
+          </span>`;
+        })
+        .join('');
+      victoryCountdownText.textContent = `Volviendo a la sala en ${Math.max(0, Math.ceil(secondsLeft))}s...`;
+      victoryBanner.classList.remove('hidden');
+    }
+
+    function closeVictoryAndOpenLobby() {
+      postMatchActive = false;
+      postMatchTimeLeft = 0;
+      lastVictorySummary = null;
+      victoryBanner.classList.add('hidden');
+
+      // Limpiar de la sala de espera a quienes quedaron desconectados al terminar la partida
+      if (isHost) {
+        let removedAny = false;
+        entities.forEach((e) => {
+          if (!e.isBot && e.id !== localId && e.disconnected) {
+            remotePlayers.delete(e.id);
+            removedAny = true;
+          }
+        });
+        if (removedAny) {
+          buildEntities();
+        }
+        broadcastLobbyState();
+      }
+
+      renderLobbyList();
+      renderDynamicGuide();
+      evaluateLobbyStartReadiness();
+      lobbyOverlay.classList.remove('hidden');
+      renderActiveEffectsDock();
+    }
+
+    returnLobbyNowBtn.addEventListener('click', () => {
+      closeVictoryAndOpenLobby();
+    });
 
     function renderLobbyList() {
       if (!entities.length) return;
@@ -1317,6 +1494,11 @@
     }
 
     function updateCadence(ent) {
+      if (ent.disconnected || ent.reconnecting) {
+        ent.cadenceMult = 0.0;
+        return;
+      }
+
       if (ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0) {
         ent.cadenceMult = 0.0;
         return;
@@ -1715,6 +1897,15 @@
     }
 
     function updateGame(dt) {
+      if (postMatchActive) {
+        postMatchTimeLeft = Math.max(0, postMatchTimeLeft - dt);
+        victoryCountdownText.textContent = `Volviendo a la sala en ${Math.max(0, Math.ceil(postMatchTimeLeft))}s...`;
+        if (postMatchTimeLeft <= 0) {
+          closeVictoryAndOpenLobby();
+        }
+        return;
+      }
+
       if (!matchRunning) {
         if (lobbyAutoCountdown !== null) {
           lobbyAutoCountdown -= dt;
@@ -1765,15 +1956,12 @@
         matchRunning = false;
         timerBadge.classList.remove('urgent');
         playMatchEndSound();
-        const counts = computeTerritoryCounts();
-        let bestEnt = entities[0];
-        entities.forEach((e) => {
-          if ((counts[e.id] || 0) > (counts[bestEnt.id] || 0)) bestEnt = e;
-        });
-        showToast(`🏆 Ganó ${bestEnt ? bestEnt.tag : 'la partida'}`);
-        lobbyOverlay.classList.remove('hidden');
+        const summary = buildVictorySummary();
+        postMatchActive = true;
+        postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
+        showVictoryInArena(summary, postMatchTimeLeft);
         renderActiveEffectsDock();
-        broadcastMatchState(true);
+        broadcastMatchState(true, null, summary);
         return;
       }
 
@@ -1784,10 +1972,56 @@
       }
 
       const BASE_SHOT_INTERVAL = 0.48; // 1 turno de cadencia 1 = 0.48s
+      const nowMs = performance.now();
 
       entities.forEach((ent) => {
         if (ent.hurtFlashTimer > 0) {
           ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
+        }
+
+        // Supervisar conexión de jugadores humanos remotos durante la partida
+        if (!ent.isBot && ent.id !== localId && !ent.disconnected) {
+          const rp = remotePlayers.get(ent.id);
+          const msSinceSeen = rp && rp.lastSeenAt ? (nowMs - rp.lastSeenAt) : 99999;
+
+          if ((!rp || msSinceSeen > 2200) && !ent.reconnecting) {
+            ent.reconnecting = true;
+            ent.disconnectTurnsLeft = DISCONNECT_GRACE_TURNS;
+            ent.disconnectTurnAccum = 0;
+            showToast(`⚠️ ${ent.tag} perdió conexión (${DISCONNECT_GRACE_TURNS} turnos para volver)`);
+          }
+
+          if (ent.reconnecting) {
+            ent.disconnectTurnAccum += dt;
+            while (ent.disconnectTurnAccum >= BASE_SHOT_INTERVAL && ent.disconnectTurnsLeft > 0) {
+              ent.disconnectTurnAccum -= BASE_SHOT_INTERVAL;
+              ent.disconnectTurnsLeft--;
+            }
+
+            if (ent.disconnectTurnsLeft <= 0) {
+              // Se cayó por completo: se desactiva la torreta en 0 sin reubicar ni repartir su terreno
+              ent.reconnecting = false;
+              ent.disconnected = true;
+              ent.baseCadence = 0.0;
+              ent.cadenceMult = 0.0;
+              ent.bonusShotsLeft = 0;
+              ent.bonusMode = null;
+              ent.debuffTurnsLeft = 0;
+              ent.debuffType = null;
+              showToast(`📡✕ ${ent.tag} se desconectó (torreta desactivada)`);
+            }
+          }
+        }
+
+        if (ent.disconnected) {
+          ent.baseCadence = 0.0;
+          ent.cadenceMult = 0.0;
+          return;
+        }
+
+        if (ent.reconnecting) {
+          ent.cadenceMult = 0.0;
+          return;
         }
 
         // La cadencia base siempre es 1.0; el ralentizado (por bonus o impacto directo) la baja a 0.5 durante 5 turnos
@@ -2050,13 +2284,23 @@
           activeColor = BONUS_EFFECT_META[ent.bonusMode].color;
         }
 
-        const isSlowOrHit = (ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0;
-        const barrelFill = activeColor || '#ffffff';
-        const bodyFill = activeColor || '#0f172a';
-        const bodyStroke = isSlowOrHit ? '#fecaca' : '#ffffff';
+        const isDisconnected = !!ent.disconnected;
+        const isReconnecting = !!ent.reconnecting && !isDisconnected;
+        const isSlowOrHit = !isDisconnected && !isReconnecting && ((ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0);
+        const barrelFill = isDisconnected
+          ? '#475569'
+          : (isReconnecting ? '#fbbf24' : (activeColor || '#ffffff'));
+        const bodyFill = isDisconnected
+          ? '#1e293b'
+          : (isReconnecting ? '#334155' : (activeColor || '#0f172a'));
+        const bodyStroke = isDisconnected
+          ? '#64748b'
+          : (isReconnecting ? '#fbbf24' : (isSlowOrHit ? '#fecaca' : '#ffffff'));
 
         ctx.save();
-        if (isSlowOrHit) {
+        if (isDisconnected) {
+          ctx.globalAlpha = 0.72;
+        } else if (isSlowOrHit) {
           ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
           ctx.shadowBlur = 16;
         }
@@ -2077,27 +2321,53 @@
         ctx.fillStyle = bodyFill;
         ctx.fill();
         ctx.lineWidth = 3;
+        if (isDisconnected || isReconnecting) {
+          ctx.setLineDash([4, 3]);
+        }
         ctx.strokeStyle = bodyStroke;
         ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
 
-        // Cadencia DENTRO del cañón con número claro
-        const cadValue = Number.isInteger(ent.cadenceMult)
-          ? String(ent.cadenceMult)
-          : ent.cadenceMult.toFixed(1);
-        ctx.fillStyle = activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5');
+        // Cadencia DENTRO del cañón: 0 cuando se cayó por completo, cuenta de turnos si reconecta, o cadencia normal
+        const cadValue = isDisconnected
+          ? '0'
+          : (isReconnecting
+            ? String(Math.max(1, ent.disconnectTurnsLeft || 0))
+            : (Number.isInteger(ent.cadenceMult)
+              ? String(ent.cadenceMult)
+              : ent.cadenceMult.toFixed(1)));
+        ctx.fillStyle = isDisconnected
+          ? '#94a3b8'
+          : (isReconnecting
+            ? '#fde047'
+            : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5')));
         ctx.font = '900 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(cadValue, ent.x, ent.y + 0.5);
 
-        // Iniciales arriba del cañón (sin mensaje de bono encima del cañón)
+        // Iniciales arriba del cañón + indicador si perdió conexión o está offline
         ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(ent.x - 20, ent.y - 35, 40, 14);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px system-ui, sans-serif';
-        ctx.fillText(ent.tag, ent.x, ent.y - 25);
+        if (isDisconnected) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.fillRect(ent.x - 28, ent.y - 36, 56, 15);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 9.5px system-ui, sans-serif';
+          ctx.fillText(`📡✕ ${ent.tag}`, ent.x, ent.y - 25);
+        } else if (isReconnecting) {
+          ctx.fillStyle = 'rgba(120, 53, 15, 0.92)';
+          ctx.fillRect(ent.x - 28, ent.y - 36, 56, 15);
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 9.5px system-ui, sans-serif';
+          ctx.fillText(`🔄 ${ent.tag}`, ent.x, ent.y - 25);
+        } else {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(ent.x - 20, ent.y - 35, 40, 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px system-ui, sans-serif';
+          ctx.fillText(ent.tag, ent.x, ent.y - 25);
+        }
       });
 
       particles.forEach((p) => {
@@ -2242,6 +2512,20 @@
       postToLocalBus(msg);
     }
 
+    function markRemotePlayerAliveInMatch(pid) {
+      const rp = remotePlayers.get(pid);
+      if (rp) {
+        rp.lastSeenAt = performance.now();
+      }
+      const ent = entities.find((e) => e.id === pid);
+      if (ent && ent.reconnecting && !ent.disconnected) {
+        ent.reconnecting = false;
+        ent.disconnectTurnsLeft = 0;
+        ent.disconnectTurnAccum = 0;
+        showToast(`✅ ${ent.tag} recuperó la conexión`);
+      }
+    }
+
     function handleIncomingHostMessage(msg, conn, fallbackId) {
       const pid = msg.id || fallbackId;
       if (!pid) return;
@@ -2254,18 +2538,20 @@
           tag: sanitizeInitials(msg.tag || (prev && prev.tag)),
           ready: typeof msg.ready === 'boolean' ? msg.ready : (prev ? !!prev.ready : false),
           aimX: prev ? prev.aimX : 360,
-          aimY: prev ? prev.aimY : 270
+          aimY: prev ? prev.aimY : 270,
+          lastSeenAt: performance.now()
         });
         if (conn) conn._playerId = pid;
         connBadge.textContent = `🟢 Anfitrión (${1 + remotePlayers.size} jug.)`;
 
-        if (!matchRunning) {
+        if (!matchRunning && !postMatchActive) {
           buildEntities();
           broadcastLobbyState();
         } else {
+          markRemotePlayerAliveInMatch(pid);
           broadcastMatchState(false, pid);
         }
-        if (isNew) {
+        if (isNew && !matchRunning && !postMatchActive) {
           showToast(`👋 ${sanitizeInitials(msg.tag)} entró a la sala`);
         }
       } else if (msg.type === 'client_input') {
@@ -2273,11 +2559,18 @@
         if (rp) {
           rp.aimX = msg.aimX;
           rp.aimY = msg.aimY;
+          rp.lastSeenAt = performance.now();
         }
         const ent = entities.find((e) => e.id === pid);
-        if (ent) {
+        if (ent && !ent.disconnected) {
           ent.aimX = msg.aimX;
           ent.aimY = msg.aimY;
+          if (ent.reconnecting) {
+            ent.reconnecting = false;
+            ent.disconnectTurnsLeft = 0;
+            ent.disconnectTurnAccum = 0;
+            showToast(`✅ ${ent.tag} recuperó la conexión`);
+          }
         }
       }
     }
@@ -2348,12 +2641,17 @@
         timerBadge.classList.toggle('urgent', matchTimeLeft <= 5.0 && matchTimeLeft > 0);
 
         if (!wasRunning && matchRunning) {
+          postMatchActive = false;
+          victoryBanner.classList.add('hidden');
           lobbyOverlay.classList.add('hidden');
           playTone(587.33, 0.12, 'triangle', 0.08, 0, 880);
         }
-        if (msg.ended) {
-          lobbyOverlay.classList.remove('hidden');
-        renderActiveEffectsDock();
+        if (msg.ended && !postMatchActive) {
+          postMatchActive = true;
+          postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
+          const summary = msg.victorySummary || buildVictorySummary();
+          showVictoryInArena(summary, postMatchTimeLeft);
+          renderActiveEffectsDock();
           playMatchEndSound();
         }
         renderDominanceBar();
@@ -2384,12 +2682,13 @@
       });
     }
 
-    function broadcastMatchState(ended = false, specificClientId = null) {
+    function broadcastMatchState(ended = false, specificClientId = null, victorySummary = null) {
       if (!isHost) return;
       broadcastToClients({
         type: 'match_state',
         matchRunning,
         ended,
+        victorySummary,
         matchTimeLeft,
         grid,
         entities,
@@ -2502,10 +2801,14 @@
         conn.on('close', () => {
           clientConns.delete(conn.peer);
           if (conn._playerId) {
-            remotePlayers.delete(conn._playerId);
-            if (!matchRunning) {
+            if (!matchRunning && !postMatchActive) {
+              remotePlayers.delete(conn._playerId);
               buildEntities();
               broadcastLobbyState();
+            } else {
+              // Durante la partida: no borrar al jugador; iniciar ventana de 10 turnos de reconexión
+              const rp = remotePlayers.get(conn._playerId);
+              if (rp) rp.lastSeenAt = 0;
             }
           }
         });
@@ -2654,8 +2957,11 @@
       clientHeartbeatTimer = setInterval(() => {
         if (!isHost && clientRoomId === code) {
           sendClientHelloOrReady();
+          if (matchRunning) {
+            sendClientInput();
+          }
         }
-      }, 1500);
+      }, 900);
 
       attemptClientPeerConnection(code);
     }
@@ -2671,6 +2977,10 @@
       lastWholeSecond = -1;
       tickToggle = true;
       lobbyAutoCountdown = null;
+      postMatchActive = false;
+      postMatchTimeLeft = 0;
+      lastVictorySummary = null;
+      victoryBanner.classList.add('hidden');
       timerBadge.classList.remove('urgent');
       timerBadge.classList.remove('hidden');
       matchRunning = true;
@@ -2703,6 +3013,8 @@
 
     openLobbyBtn.addEventListener('click', () => {
       matchRunning = false;
+      postMatchActive = false;
+      victoryBanner.classList.add('hidden');
       timerBadge.classList.remove('urgent');
       renderLobbyList();
       renderDynamicGuide();
