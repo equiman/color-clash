@@ -622,31 +622,38 @@
     const RANDOM_TAGS = ['ZOR', 'KAX', 'NEX', 'VEX', 'RYO', 'LUK', 'TIX', 'MOK', 'DRA', 'SOL'];
 
     // Bonus activos con color único por efecto (5 disparos para activar)
+    const FREEZE_TURNS = 6;
+    const SLOW_TURNS = 5;
+    const CHAOS_TURNS = 6;
+    const BURST_SHOTS = 6;
+    const CADENCE_BONUS_SHOTS = 5;
+
     const BONUS_EFFECT_META = {
-      x2:       { label: 'Cadencia x2',    icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros.' },
-      x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (se acumula con x2).' },
-      burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 5 tiros.' },
+      x2:       { label: 'Cadencia x2',    icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros (si se combina con x4 sube a x8).' },
+      x4:       { label: 'Cadencia x4',    icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros (si se combina con x2 sube a x8).' },
+      x8:       { label: 'Combo x8',       icon: 'x8',  color: '#f59e0b', desc: 'Combo x2 + x4: multiplica la cadencia a x8 durante 5 tiros.' },
+      burst:    { label: 'Ráfaga +3',      icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 6 tiros.' },
       shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Estalla al instante (1 solo turno) en el lugar del bonus disparando 8 balas en 360°.' },
       bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Pinta un radio de 5 bloques y destruye los escudos de los enemigos.' },
-      shield:   { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul de grosor 2 (máx. 2, no acumulable); cada impacto baja -1 hasta romperse.' },
-      freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 5 turnos.' },
-      slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos con el mismo color rojo y sombra que un impacto directo.' },
-      chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 5 turnos.' }
+      shield:   { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul grueso (2 golpes) y fino punteado al quedarle 1 golpe; absorbe impactos y efectos negativos.' },
+      freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
+      slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
+      chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' }
     };
 
     const POSITIVE_BONUS_TYPES = [
       { kind: 'good', code: 'x2', label: 'CADENCIA x2 (5 tiros)', icon: 'x2', color: BONUS_EFFECT_META.x2.color },
       { kind: 'good', code: 'x4', label: 'CADENCIA x4 (5 tiros)', icon: 'x4', color: BONUS_EFFECT_META.x4.color },
-      { kind: 'good', code: 'burst', label: 'RÁFAGA +3 (5 tiros)', icon: '+3', color: BONUS_EFFECT_META.burst.color },
+      { kind: 'good', code: 'burst', label: 'RÁFAGA +3 (6 tiros)', icon: '+3', color: BONUS_EFFECT_META.burst.color },
       { kind: 'good', code: 'shrapnel', label: 'METRALLA 360° (8 balas)', icon: '💥', color: BONUS_EFFECT_META.shrapnel.color },
       { kind: 'good', code: 'bomb', label: 'BOMBA EN ZONA', icon: '💣', color: BONUS_EFFECT_META.bomb.color },
       { kind: 'good', code: 'shield', label: 'ESCUDO (2 golpes)', icon: '🛡️', color: BONUS_EFFECT_META.shield.color }
     ];
 
     const NEGATIVE_BONUS_TYPES = [
-      { kind: 'bad', code: 'freeze', label: 'CONGELAR (5 turnos)', icon: '❄️', color: BONUS_EFFECT_META.freeze.color },
+      { kind: 'bad', code: 'freeze', label: 'CONGELAR (6 turnos)', icon: '❄️', color: BONUS_EFFECT_META.freeze.color },
       { kind: 'bad', code: 'slow', label: 'LENTO (5 turnos)', icon: '🐌', color: BONUS_EFFECT_META.slow.color },
-      { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (5 turnos)', icon: '😵‍💫', color: BONUS_EFFECT_META.chaos.color }
+      { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (6 turnos)', icon: '😵‍💫', color: BONUS_EFFECT_META.chaos.color }
     ];
 
     let activeGuideTab = 'rules';
@@ -756,6 +763,7 @@
           playTone(740, 0.13, 'triangle', 0.09, 0.09, 980);
           break;
         case 'x4':
+        case 'x8':
           playTone(620, 0.1, 'sawtooth', 0.075, 0, 920);
           playTone(920, 0.1, 'sawtooth', 0.075, 0.08, 1240);
           playTone(1240, 0.14, 'triangle', 0.09, 0.16, 1520);
@@ -996,13 +1004,13 @@
         tabBody = `
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div>${modeRule}</div>
-            <div>🎯 <strong>Impactos y ralentizado:</strong> Un impacto directo de bala rival (sin escudo) baja la cadencia a <strong>0.5</strong> durante <strong>5 turnos</strong> (mismo color y duración que el bonus Lento).</div>
+            <div>🎯 <strong>Impactos seguidos a torreta:</strong> Golpes 1 al 4 aplican <strong>Lento (0.5)</strong> por <strong>5 turnos</strong> (reinicia cuenta, no acumula). Al <strong>5.º golpe seguido</strong> congela al rival (<strong>6 turnos</strong>) y ralentiza al atacante (<strong>5 turnos</strong>).</div>
             <div>🔄 <strong>Bonus (máx. 10s):</strong> El borde muestra el <strong>% de colores</strong> que disparan. Se activa al llegar al <strong>100%</strong> (5 tiros) o al vencer los 10s con el jugador de mayor %. Si nadie dispara: los buenos no los gana nadie y los malos se asignan al azar.</div>
             <div>🎁 <strong>Bonus tipo regalo (🎲):</strong> Es una caja sorpresa con <strong>50% de suerte</strong> (otorga un bonus positivo al ganador) y <strong>50% de trampa</strong> (asigna un castigo negativo al que menos disparó).</div>
           </div>
         `;
       } else if (activeGuideTab === 'pos') {
-        const posItems = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'].map((code) => {
+        const posItems = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield'].map((code) => {
           const m = BONUS_EFFECT_META[code];
           return `
             <div class="bonus-pill-item">
@@ -1255,7 +1263,8 @@
           debuffTurnAccum: 0,
           hurtFlashTimer: 0,
           hurtRecoveryDelay: 0,
-          continuousHitStreak: 0,
+          consecutiveHitsByAttacker: null,
+          consecutiveHitsCount: 0,
           timeSinceLastHit: 999,
           activeBonusColor: null,
           botThinkTimer: Math.random() * 0.25,
@@ -1509,11 +1518,11 @@
         mult *= 0.5;
       }
 
-      if (ent.bonusShotsLeft > 0 && (ent.bonusMode === 'x2' || ent.bonusMode === 'x4')) {
+      if (ent.bonusShotsLeft > 0 && (ent.bonusMode === 'x2' || ent.bonusMode === 'x4' || ent.bonusMode === 'x8')) {
         mult *= ent.powerMult;
       }
 
-      ent.cadenceMult = Number(Math.max(0.0, Math.min(4.0, mult)).toFixed(1));
+      ent.cadenceMult = Number(Math.max(0.0, Math.min(8.0, mult)).toFixed(1));
     }
 
     // Busca una posición disputada entre 2 o más colores para que ningún bonus sea un regalo
@@ -1632,22 +1641,30 @@
       playBonusEffectSound(effectCode);
 
       if (effectCode === 'x2' || effectCode === 'x4') {
-        const addMult = effectCode === 'x4' ? 4 : 2;
-        if (target.bonusShotsLeft > 0 && (target.bonusMode === 'x2' || target.bonusMode === 'x4')) {
-          target.powerMult = Math.min(4, target.powerMult + addMult);
-          target.bonusShotsLeft = 5;
-          target.bonusMode = target.powerMult >= 4 ? 'x4' : 'x2';
+        const newMult = effectCode === 'x4' ? 4 : 2;
+        const hasActiveCadence = target.bonusShotsLeft > 0 && (target.bonusMode === 'x2' || target.bonusMode === 'x4' || target.bonusMode === 'x8');
+        const isCrossCombo = hasActiveCadence && (
+          (target.bonusMode === 'x2' && effectCode === 'x4') ||
+          (target.bonusMode === 'x4' && effectCode === 'x2') ||
+          target.bonusMode === 'x8'
+        );
+
+        if (isCrossCombo) {
+          target.powerMult = 8;
+          target.bonusShotsLeft = CADENCE_BONUS_SHOTS;
+          target.bonusMode = 'x8';
+          showToast(`🔥⚡ ¡COMBO DE ${target.tag}: X8 (${CADENCE_BONUS_SHOTS} tiros)!`);
         } else {
-          target.powerMult = addMult;
-          target.bonusShotsLeft = 5;
+          target.powerMult = newMult;
+          target.bonusShotsLeft = CADENCE_BONUS_SHOTS;
           target.bonusMode = effectCode;
+          showToast(`⚡ ${target.tag} activó ${target.bonusMode.toUpperCase()} (${CADENCE_BONUS_SHOTS} tiros)`);
         }
-        showToast(`⚡ ${target.tag} activó ${target.bonusMode.toUpperCase()} (5 tiros)`);
       } else if (effectCode === 'burst') {
         target.powerMult = 1;
         target.bonusMode = 'burst';
-        target.bonusShotsLeft = 5;
-        showToast(`🔥 ${target.tag} activó RÁFAGA +3 (5 tiros)`);
+        target.bonusShotsLeft = BURST_SHOTS;
+        showToast(`🔥 ${target.tag} activó RÁFAGA +3 (${BURST_SHOTS} tiros)`);
       } else if (effectCode === 'shrapnel') {
         const sx = bonusPos ? bonusPos.x : target.x;
         const sy = bonusPos ? bonusPos.y : target.y;
@@ -1701,19 +1718,19 @@
         showToast(`🛡️ ${target.tag} activó ESCUDO (${SHIELD_MAX_HITS} golpes)`);
       } else if (effectCode === 'freeze') {
         target.debuffType = 'freeze';
-        target.debuffTurnsLeft = 5;
+        target.debuffTurnsLeft = FREEZE_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`❄️ ${target.tag} CONGELADO 5 turnos (${sourceLabel})`);
+        showToast(`❄️ ${target.tag} CONGELADO ${FREEZE_TURNS} turnos (${sourceLabel})`);
       } else if (effectCode === 'slow') {
         target.debuffType = 'slow';
-        target.debuffTurnsLeft = 5;
+        target.debuffTurnsLeft = SLOW_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`🐌 ${target.tag} LENTO 5 turnos (${sourceLabel})`);
+        showToast(`🐌 ${target.tag} LENTO ${SLOW_TURNS} turnos (${sourceLabel})`);
       } else if (effectCode === 'chaos') {
         target.debuffType = 'chaos';
-        target.debuffTurnsLeft = 5;
+        target.debuffTurnsLeft = CHAOS_TURNS;
         target.debuffTurnAccum = 0;
-        showToast(`😵‍💫 ${target.tag} en CAOS 5 turnos (${sourceLabel})`);
+        showToast(`😵‍💫 ${target.tag} en CAOS ${CHAOS_TURNS} turnos (${sourceLabel})`);
       }
     }
 
@@ -1978,6 +1995,11 @@
         if (ent.hurtFlashTimer > 0) {
           ent.hurtFlashTimer = Math.max(0, ent.hurtFlashTimer - dt);
         }
+        ent.timeSinceLastHit = (ent.timeSinceLastHit || 0) + dt;
+        if (ent.timeSinceLastHit > 2.8 && ent.consecutiveHitsCount > 0) {
+          ent.consecutiveHitsCount = 0;
+          ent.consecutiveHitsByAttacker = null;
+        }
 
         // Supervisar conexión de jugadores humanos remotos durante la partida
         if (!ent.isBot && ent.id !== localId && !ent.disconnected) {
@@ -2131,15 +2153,47 @@
                 spawnBurst(b.x, b.y, '#60a5fa', 8);
               }
             } else {
-              // Impacto directo: baja la cadencia a 0.5 (igual que el bonus Lento) durante 5 turnos y con el mismo color
-              if (targetTower.debuffType !== 'freeze' || targetTower.debuffTurnsLeft <= 0) {
-                targetTower.debuffType = 'slow';
-                targetTower.debuffTurnsLeft = 5;
-                targetTower.debuffTurnAccum = 0;
+              // Racha de impactos consecutivos del mismo atacante sobre esta torreta
+              if (targetTower.consecutiveHitsByAttacker === b.ownerId && (targetTower.timeSinceLastHit || 0) <= 2.8) {
+                targetTower.consecutiveHitsCount = (targetTower.consecutiveHitsCount || 0) + 1;
+              } else {
+                targetTower.consecutiveHitsByAttacker = b.ownerId;
+                targetTower.consecutiveHitsCount = 1;
               }
-              targetTower.hurtFlashTimer = 0.16;
-              playTowerHitSound();
-              spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.slow.color, 10);
+              targetTower.timeSinceLastHit = 0;
+
+              if (targetTower.consecutiveHitsCount >= 5) {
+                // 5.º golpe seguido: congela al rival (FREEZE_TURNS) y penaliza con Lento (SLOW_TURNS) al atacante
+                targetTower.consecutiveHitsCount = 0;
+                targetTower.consecutiveHitsByAttacker = null;
+                targetTower.debuffType = 'freeze';
+                targetTower.debuffTurnsLeft = FREEZE_TURNS;
+                targetTower.debuffTurnAccum = 0;
+                targetTower.hurtFlashTimer = 0.22;
+                playBonusEffectSound('freeze');
+                spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.freeze.color, 16);
+
+                if (shooter) {
+                  if (shooter.debuffType !== 'freeze' || shooter.debuffTurnsLeft <= 0) {
+                    shooter.debuffType = 'slow';
+                    shooter.debuffTurnsLeft = SLOW_TURNS;
+                    shooter.debuffTurnAccum = 0;
+                  }
+                  shooter.hurtFlashTimer = 0.18;
+                  spawnBurst(shooter.x, shooter.y, BONUS_EFFECT_META.slow.color, 10);
+                }
+                showToast(`❄️ ¡${shooter ? shooter.tag : 'Atacante'} congeló a ${targetTower.tag} (${FREEZE_TURNS}t) y quedó lento (${SLOW_TURNS}t)!`);
+              } else {
+                // Golpes 1 al 4: aplica/reinicia Lento (0.5) por SLOW_TURNS desde el último impacto (no acumulable)
+                if (targetTower.debuffType !== 'freeze' || targetTower.debuffTurnsLeft <= 0) {
+                  targetTower.debuffType = 'slow';
+                  targetTower.debuffTurnsLeft = SLOW_TURNS;
+                  targetTower.debuffTurnAccum = 0;
+                }
+                targetTower.hurtFlashTimer = 0.16;
+                playTowerHitSound();
+                spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.slow.color, 10);
+              }
             }
             bullets.splice(i, 1);
             hitTower = true;
@@ -2267,13 +2321,33 @@
           ctx.stroke();
         }
 
-        // Anillo exterior de escudo con grosor proporcional a golpes restantes (5 -> 1), sin número
-        if (ent.shieldHits > 0) {
+        // Anillo exterior de escudo: 2 golpes = doble aro grueso y brillante; 1 golpe = aro fino y punteado (frágil)
+        if (ent.shieldHits >= 2) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(96, 165, 250, 0.85)';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y, 25, 0, Math.PI * 2);
+          ctx.strokeStyle = '#60a5fa';
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y, 21.5, 0, Math.PI * 2);
+          ctx.strokeStyle = '#bfdbfe';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        } else if (ent.shieldHits === 1) {
+          ctx.save();
           ctx.beginPath();
           ctx.arc(ent.x, ent.y, 24, 0, Math.PI * 2);
-          ctx.strokeStyle = BONUS_EFFECT_META.shield.color;
-          ctx.lineWidth = Math.max(1, ent.shieldHits);
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.78)';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
         }
 
         // Color del cañón cuando tiene un bono o efecto activo (excepto escudo)
