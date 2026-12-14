@@ -201,7 +201,7 @@
 
     .field-row {
       display: grid;
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 10px;
       margin-bottom: 10px;
       align-items: end;
@@ -571,8 +571,8 @@
         </div>
         <div>
           <label for="roomInput">Código de sala (6 alfanumérico)</label>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input id="roomInput" type="text" maxlength="6" placeholder="A9K4M2" style="letter-spacing:2px;font-weight:800;text-transform:uppercase;" />
+          <div style="display:flex; gap:6px; align-items:center; width:100%; min-width:0;">
+            <input id="roomInput" type="text" maxlength="6" placeholder="A9K4M2" style="flex:1; min-width:0; letter-spacing:2px; font-weight:800; text-transform:uppercase;" />
             <button id="randomRoomBtn" class="btn secondary icon-btn" type="button" title="Generar código único">🎲</button>
           </div>
         </div>
