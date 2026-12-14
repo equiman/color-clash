@@ -986,6 +986,7 @@
 
     let matchRunning = false;
     let isSpectator = false;
+    let leftToLobbyMenu = false;
     let postMatchActive = false;
     let postMatchTimeLeft = 0;
     let lastVictorySummary = null;
@@ -1546,7 +1547,68 @@
       showToast(reasonMsg);
     }
 
+    function finishMatchWithWinner(customSummary = null) {
+      matchRunning = false;
+      isSpectator = false;
+      leftToLobbyMenu = false;
+      bullets = [];
+      bonuses = [];
+      particles = [];
+      syncTopbarLobbyOrSurrenderButton();
+      timerBadge.classList.remove('urgent');
+      emitGameSound('match_end');
+      const summary = customSummary || buildVictorySummary();
+      postMatchActive = true;
+      postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
+      showVictoryInArena(summary, postMatchTimeLeft);
+      renderDominanceBar();
+      renderActiveEffectsDock();
+      broadcastMatchState(true, null, summary);
+    }
+
+    function buildLastStandingSummary(lastEnt) {
+      const counts = computeTerritoryCounts();
+      const totalCells = ROWS * COLS;
+      const pct = Math.round(((counts[lastEnt.id] || 0) / totalCells) * 100);
+      if (modeSelect.value === 'teams' && lastEnt.team) {
+        const teamLabel = lastEnt.team === 'RED' ? 'EQUIPO ROJO' : 'EQUIPO AZUL';
+        const teamColor = lastEnt.team === 'RED' ? '#ef4444' : '#3b82f6';
+        return {
+          winnerLabel: `${teamLabel} (${lastEnt.tag} · último en pie)`,
+          winnerColor: teamColor,
+          ranking: [
+            { tag: `${lastEnt.tag} (${teamLabel})`, color: teamColor, pct, disconnected: false }
+          ]
+        };
+      }
+      return {
+        winnerLabel: `${lastEnt.tag} (último en pie · ${pct}%)`,
+        winnerColor: lastEnt.color,
+        ranking: [
+          { tag: lastEnt.tag, color: lastEnt.color, pct, disconnected: false }
+        ]
+      };
+    }
+
+    function checkLastStandingWinner() {
+      if (!isHost || !matchRunning) return false;
+      const activeEntities = entities.filter((e) => !e.surrendered);
+      if (activeEntities.length === 1) {
+        const sole = activeEntities[0];
+        const summary = buildLastStandingSummary(sole);
+        showToast(`👑 ¡${sole.tag} queda de último y gana la partida!`, sole.color, true);
+        finishMatchWithWinner(summary);
+        return true;
+      }
+      if (activeEntities.length === 0) {
+        returnToLobbyWithoutWinner('🏳️ Todos se retiraron — sin ganador');
+        return true;
+      }
+      return false;
+    }
+
     function checkAllHumansSurrendered() {
+      if (checkLastStandingWinner()) return true;
       if (!isHost || !matchRunning) return false;
       const humanEntities = entities.filter((e) => !e.isBot);
       if (humanEntities.length >= 2 && humanEntities.every((e) => !!e.surrendered)) {
@@ -1593,6 +1655,7 @@
         matchRunning = false;
         isSpectator = false;
         postMatchActive = false;
+        leftToLobbyMenu = true;
         victoryBanner.classList.add('hidden');
         timerBadge.classList.remove('urgent');
         timerBadge.classList.add('hidden');
@@ -1603,9 +1666,9 @@
         lobbyOverlay.classList.remove('hidden');
         renderActiveEffectsDock();
         if (!wasAlreadySurrendered) {
-          showToast('🚪 Te rendiste y volviste a la sala de espera');
+          showToast('🚪 Te rendiste y volviste al menú de sala');
         } else {
-          showToast('🚪 Volviste a la sala de espera');
+          showToast('🚪 Volviste al menú de sala');
         }
         return;
       }
@@ -2388,21 +2451,7 @@
       }
 
       if (matchTimeLeft <= 0) {
-        matchRunning = false;
-        isSpectator = false;
-        bullets = [];
-        bonuses = [];
-        particles = [];
-        syncTopbarLobbyOrSurrenderButton();
-        timerBadge.classList.remove('urgent');
-        emitGameSound('match_end');
-        const summary = buildVictorySummary();
-        postMatchActive = true;
-        postMatchTimeLeft = POST_MATCH_DISPLAY_SECONDS;
-        showVictoryInArena(summary, postMatchTimeLeft);
-        renderDominanceBar();
-        renderActiveEffectsDock();
-        broadcastMatchState(true, null, summary);
+        finishMatchWithWinner(buildVictorySummary());
         return;
       }
 
@@ -2566,6 +2615,7 @@
         let hitTower = false;
         for (let k = 0; k < entities.length; k++) {
           const targetTower = entities[k];
+          if (targetTower.surrendered) continue;
           if (targetTower.id === (b.realShooterId || b.ownerId)) continue;
           if (targetTower.id === b.ownerId) continue;
           if (!b.betrayalShot && shooter && shooter.team && targetTower.team === shooter.team) continue;
@@ -3232,7 +3282,10 @@
         evaluateLobbyStartReadiness();
       } else if (msg.type === 'match_state') {
         const wasRunning = matchRunning;
-        matchRunning = !!msg.matchRunning;
+        if (!msg.matchRunning) {
+          leftToLobbyMenu = false;
+        }
+        matchRunning = leftToLobbyMenu ? false : !!msg.matchRunning;
         let enteredAsMidMatchObserver = false;
         if (!matchRunning) {
           isSpectator = false;
@@ -3276,7 +3329,7 @@
         timerBadge.classList.remove('hidden');
         timerBadge.classList.toggle('urgent', matchTimeLeft <= 5.0 && matchTimeLeft > 0);
 
-        if (!wasRunning && matchRunning) {
+        if (!wasRunning && matchRunning && !leftToLobbyMenu) {
           postMatchActive = false;
           victoryBanner.classList.add('hidden');
           lobbyOverlay.classList.add('hidden');
@@ -3689,6 +3742,7 @@
       timerBadge.classList.remove('urgent');
       timerBadge.classList.remove('hidden');
       isSpectator = false;
+      leftToLobbyMenu = false;
       matchRunning = true;
       syncTopbarLobbyOrSurrenderButton();
       lobbyOverlay.classList.add('hidden');
@@ -3769,6 +3823,7 @@
       }
       matchRunning = false;
       isSpectator = false;
+      leftToLobbyMenu = false;
       syncTopbarLobbyOrSurrenderButton();
       postMatchActive = false;
       victoryBanner.classList.add('hidden');
