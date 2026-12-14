@@ -1217,7 +1217,21 @@
     });
 
     roomInput.addEventListener('input', () => {
-      roomInput.value = sanitizeRoomCode(roomInput.value);
+      const cleaned = sanitizeRoomCode(roomInput.value);
+      roomInput.value = cleaned;
+
+      const activeCode = roomCode || clientRoomId;
+      const hasOpenRoom = Boolean(hasJoinedOrHostedRoom || (peer && !peer.destroyed) || clientRoomId);
+      if (hasOpenRoom && activeCode && cleaned !== activeCode) {
+        closeCurrentRoom(true);
+        connBadge.textContent = 'Sin sala activa';
+        buildEntities();
+      }
+
+      createRoomBtn.disabled = false;
+      createRoomBtn.textContent = 'Crear sala';
+      joinRoomBtn.disabled = false;
+      joinRoomBtn.textContent = 'Unirse';
     });
 
     readyBtn.addEventListener('click', () => {
@@ -2877,6 +2891,14 @@
         joinRoomBtn.textContent = 'Unirse';
         updateReadyButtonUI();
       }
+      if (msg.type === 'room_closed') {
+        closeCurrentRoom(false);
+        connBadge.textContent = '🔴 Sala cerrada por el anfitrión';
+        showToast(`🔒 El anfitrión cerró la sala ${msg.room || ''}`);
+        buildEntities();
+        return;
+      }
+
       if (msg.type === 'toast_msg') {
         applyToastVisuals(msg.msg, msg.accentColor || null);
         return;
@@ -3032,16 +3054,62 @@
       }
     }
 
-    function setupHostPeer(code) {
+    function closeCurrentRoom(notify = false) {
+      const hadActiveRoom = Boolean(
+        hasJoinedOrHostedRoom ||
+        (peer && !peer.destroyed) ||
+        hostConn ||
+        clientConns.size > 0 ||
+        clientRoomId
+      );
+      const previousCode = roomCode || clientRoomId;
+
       clearNetTimers();
       reconnectAttempts = 0;
+      lobbyAutoCountdown = null;
+
+      if (isHost && clientConns.size > 0) {
+        broadcastToClients({ type: 'room_closed', room: previousCode });
+      }
+
+      clientConns.forEach((conn) => {
+        try { conn.close(); } catch (_) {}
+      });
+      clientConns.clear();
+      remotePlayers.clear();
+
+      if (hostConn) {
+        try { hostConn.close(); } catch (_) {}
+        hostConn = null;
+      }
+
       if (peer) {
         try { peer.destroy(); } catch (_) {}
         peer = null;
       }
-      clientConns.clear();
-      remotePlayers.clear();
-      hostConn = null;
+
+      if (bcChannel) {
+        try { bcChannel.close(); } catch (_) {}
+        bcChannel = null;
+      }
+
+      clientRoomId = null;
+      hasJoinedOrHostedRoom = false;
+      localReady = false;
+      updateReadyButtonUI();
+
+      if (notify && hadActiveRoom && previousCode) {
+        showToast(`🔒 Sala anterior (${previousCode}) cerrada`);
+      }
+    }
+
+    function setupHostPeer(code) {
+      const hadDifferentRoom = Boolean(
+        (hasJoinedOrHostedRoom || (peer && !peer.destroyed) || clientRoomId) &&
+        (roomCode || clientRoomId) &&
+        (roomCode || clientRoomId) !== code
+      );
+      closeCurrentRoom(false);
       isHost = true;
       hasJoinedOrHostedRoom = true;
       localReady = false;
@@ -3227,14 +3295,8 @@
     }
 
     function setupClientPeer(code) {
-      clearNetTimers();
-      reconnectAttempts = 0;
-      clientConns.clear();
-      remotePlayers.clear();
+      closeCurrentRoom(false);
       isHost = false;
-      hasJoinedOrHostedRoom = false;
-      localReady = false;
-      updateReadyButtonUI();
       clientRoomId = code;
       applyRoomCodeUI(code);
       openBroadcastChannelForRoom(code);
@@ -3300,10 +3362,25 @@
 
     createRoomBtn.addEventListener('click', async () => {
       ensureAudioContext();
-      const code = randomRoomCode();
+      const code = sanitizeRoomCode(roomInput.value);
+      if (code.length !== 6) {
+        showToast('Escribe un código alfanumérico de 6 caracteres');
+        roomInput.focus();
+        return;
+      }
+      const prevCode = roomCode || clientRoomId;
+      const switchingRoom = Boolean(
+        (hasJoinedOrHostedRoom || (peer && !peer.destroyed) || clientRoomId) &&
+        prevCode &&
+        prevCode !== code
+      );
       setupHostPeer(code);
       await copyRoomInviteLink(code);
-      showToast(`🔗 Enlace copiado para compartirlo (Sala ${code})`);
+      if (switchingRoom) {
+        showToast(`🔒 Sala ${prevCode} cerrada · 🔗 Nueva sala ${code} copiada`);
+      } else {
+        showToast(`🔗 Enlace copiado para compartirlo (Sala ${code})`);
+      }
     });
 
     joinRoomBtn.addEventListener('click', () => {
