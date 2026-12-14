@@ -671,20 +671,21 @@
     const BURST_SHOTS = 6;
     const CADENCE_BONUS_SHOTS = 5;
 
-    const BETRAYAL_TURNS = 5;
+    const LASER_DURATION = 2.0;
 
     const BONUS_EFFECT_META = {
-      x2:       { label: 'Cadencia',       icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros. Si ya obtuviste x4 antes en la partida, activa Combo x8.' },
-      x4:       { label: 'Cadencia',       icon: 'x4',  color: '#eab308', desc: 'Cuadruplica cadencia durante 5 tiros. Si ya obtuviste x2 antes en la partida, activa Combo x8.' },
-      x8:       { label: 'Combo',          icon: 'x8',  color: '#f59e0b', desc: 'Se desbloquea al obtener x2 y x4 en cualquier momento de la partida: multiplica la cadencia a x8 durante 5 tiros.' },
-      burst:    { label: 'Ráfaga',         icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 6 tiros.' },
-      shrapnel: { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Dispara 8 balas en 360°. Si ya tenías metralla activa o repetida, acumula hasta x2 (2 turnos de 8 balas = 16 balas giradas).' },
-      bomb:     { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Pinta un radio de 5 bloques y destruye los escudos de los enemigos.' },
-      shield:   { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul grueso (2 golpes) y fino punteado al quedarle 1 golpe; absorbe impactos y efectos negativos.' },
-      freeze:   { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
-      slow:     { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
-      chaos:    { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
-      betrayal: { label: 'Impostor',       icon: '🕵️',  color: '#111827', desc: 'Durante 5 turnos disparas balas con el color e identidad del rival (en Equipos el color contrario; en FFA con 1 rival el contrario y con más de 1 el de menos % en ese momento), conquistando bloques para ese rival.' }
+      x2:          { label: 'Cadencia',       icon: 'x2',  color: '#22c55e', desc: 'Duplica cadencia durante 5 tiros. Si ya obtuviste x4 antes en la partida, activa Combo x8.' },
+      x4:          { label: 'Cadencia',       icon: 'x4',  color: '#a3e635', desc: 'Cuadruplica cadencia durante 5 tiros. Si ya obtuviste x2 antes en la partida, activa Combo x8.' },
+      x8:          { label: 'Combo',          icon: 'x8',  color: '#f59e0b', desc: 'Se desbloquea al obtener x2 y x4 en cualquier momento de la partida: multiplica la cadencia a x8 durante 5 tiros.' },
+      burst:       { label: 'Ráfaga',         icon: '+3',  color: '#38bdf8', desc: 'Dispara 3 balas en abanico durante 6 tiros.' },
+      shrapnel:    { label: 'Metralla 360°',  icon: '💥',  color: '#ec4899', desc: 'Dispara 8 balas en 360°. Si ya tenías metralla activa o repetida, acumula hasta x2 (2 turnos de 8 balas = 16 balas giradas).' },
+      bomb:        { label: 'Bomba en zona',  icon: '💣',  color: '#f97316', desc: 'Pinta un radio de 5 bloques y destruye los escudos de los enemigos.' },
+      shield:      { label: 'Escudo (2)',     icon: '🛡️',  color: '#60a5fa', desc: 'Anillo azul grueso (2 golpes) y fino punteado al quedarle 1 golpe; absorbe impactos y efectos negativos.' },
+      freeze:      { label: 'Congelar',       icon: '❄️',  color: '#06b6d4', desc: 'Inmoviliza y detiene disparos durante 6 turnos.' },
+      slow:        { label: 'Lento (0.5)',    icon: '🐌',  color: '#ef4444', desc: 'Baja la cadencia a 0.5 durante 5 turnos (no acumulable, reinicia al impactar).' },
+      chaos:       { label: 'Caos giro',      icon: '😵‍💫', color: '#a855f7', desc: 'Descontrola el apuntado del cañón durante 6 turnos.' },
+      annihilator: { label: 'Aniquilador',    icon: '⚡',  color: '#facc15', desc: 'Dispara un rayo láser directo durante 2s desde el rival con menor % (o del equipo contrario con menos %) hacia el castigado: pinta todo el camino a su paso y aplica Lento (0.5) por 5 turnos sin congelar.' },
+      stink:       { label: 'Bomba Apestosa', icon: '💩',  color: '#92400e', desc: 'Ítem café que se mueve por el mapa; sigue la misma regla de castigo automático y explota 3x3 alrededor de su torreta con color enemigo (si tiene escudo, lo rompe por completo pero no se extiende).' }
     };
 
     const POSITIVE_BONUS_TYPES = [
@@ -700,7 +701,8 @@
       { kind: 'bad', code: 'freeze', label: 'CONGELAR (6 turnos)', icon: '❄️', color: BONUS_EFFECT_META.freeze.color },
       { kind: 'bad', code: 'slow', label: 'LENTO (5 turnos)', icon: '🐌', color: BONUS_EFFECT_META.slow.color },
       { kind: 'bad', code: 'chaos', label: 'CAOS GIRO (6 turnos)', icon: '😵‍💫', color: BONUS_EFFECT_META.chaos.color },
-      { kind: 'bad', code: 'betrayal', label: 'IMPOSTOR (5 turnos)', icon: '🕵️', color: BONUS_EFFECT_META.betrayal.color }
+      { kind: 'bad', code: 'annihilator', label: 'ANIQUILADOR (2s)', icon: '⚡', color: BONUS_EFFECT_META.annihilator.color },
+      { kind: 'bad', code: 'stink', label: 'BOMBA APESTOSA (3x3)', icon: '💩', color: BONUS_EFFECT_META.stink.color }
     ];
 
     let activeGuideTab = 'rules';
@@ -869,9 +871,15 @@
           playTone(860, 0.08, 'square', 0.065, 0.07, 320);
           playTone(320, 0.09, 'square', 0.065, 0.14, 740);
           break;
-        case 'betrayal':
-          playTone(480, 0.11, 'sawtooth', 0.075, 0, 340);
-          playTone(340, 0.14, 'triangle', 0.085, 0.1, 250);
+        case 'annihilator':
+          playTone(960, 0.14, 'sawtooth', 0.1, 0, 420);
+          playTone(1320, 0.18, 'square', 0.08, 0.06, 520);
+          playTone(640, 0.24, 'sawtooth', 0.09, 0.14, 240);
+          break;
+        case 'stink':
+          playTone(165, 0.16, 'sawtooth', 0.12, 0, 68);
+          playTone(120, 0.2, 'triangle', 0.12, 0.07, 48);
+          playTone(250, 0.11, 'square', 0.06, 0.13, 130);
           break;
         default:
           playTone(600, 0.12, 'triangle', 0.08, 0, 800);
@@ -981,6 +989,7 @@
     let bullets = [];
     let bonuses = [];
     let particles = [];
+    let laserBeams = [];
 
     const POST_MATCH_DISPLAY_SECONDS = 30;
 
@@ -1148,9 +1157,9 @@
           <div class="bonus-pill-list">${posItems}</div>
         `;
       } else {
-        const negItems = ['freeze', 'slow', 'chaos', 'betrayal'].map((code) => {
+        const negItems = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'].map((code) => {
           const m = BONUS_EFFECT_META[code];
-          const titleColor = code === 'betrayal' ? '#ffffff' : m.color;
+          const titleColor = m.color;
           return `
             <div class="bonus-pill-item">
               <span class="bonus-color-swatch" style="background:${m.color};"></span>
@@ -1444,6 +1453,7 @@
       bullets = [];
       bonuses = [];
       particles = [];
+      laserBeams = [];
       bonusSpawnTimer = 2.8;
       renderLobbyList();
       renderDynamicGuide();
@@ -1523,6 +1533,7 @@
       bullets = [];
       bonuses = [];
       particles = [];
+      laserBeams = [];
       victoryBanner.classList.add('hidden');
       timerBadge.classList.remove('urgent');
       timerBadge.classList.add('hidden');
@@ -1571,6 +1582,7 @@
       bullets = [];
       bonuses = [];
       particles = [];
+      laserBeams = [];
       syncTopbarLobbyOrSurrenderButton();
       timerBadge.classList.remove('urgent');
       emitGameSound('match_end');
@@ -1795,9 +1807,10 @@
         const meta = BONUS_EFFECT_META[me.bonusMode];
         chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.label.toLowerCase().includes(meta.icon.toLowerCase()) ? meta.label : `${meta.icon} ${meta.label}`} (${me.bonusShotsLeft} tiros)</div>`);
       }
-      if (me.betrayalTurnsLeft > 0) {
-        const meta = BONUS_EFFECT_META.betrayal;
-        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color === '#111827' ? '#94a3b8' : meta.color};color:${meta.color === '#111827' ? '#e2e8f0' : meta.color};">${meta.icon} ${meta.label} (${me.betrayalTurnsLeft} turnos)</div>`);
+      const activeLaserOnMe = laserBeams.find((lb) => lb.toId === me.id && lb.ttl > 0);
+      if (activeLaserOnMe) {
+        const meta = BONUS_EFFECT_META.annihilator;
+        chips.push(`<div class="active-effect-chip" style="border-color:${meta.color};color:${meta.color};">${meta.icon} ${meta.label} (${activeLaserOnMe.ttl.toFixed(1)}s)</div>`);
       }
       if ((me.shrapnelVolleysLeft || 0) > 0) {
         const meta = BONUS_EFFECT_META.shrapnel;
@@ -2013,11 +2026,16 @@
       const hitsByEntity = {};
       entities.forEach((e) => { hitsByEntity[e.id] = 0; });
 
+      const moveAngle = Math.random() * Math.PI * 2;
+      const moveSpeed = 48;
       bonuses.push({
         id: 'b_' + Math.random().toString(36).slice(2, 7),
         ...spec,
         x: pos.x,
         y: pos.y,
+        vx: Math.cos(moveAngle) * moveSpeed,
+        vy: Math.sin(moveAngle) * moveSpeed,
+        dirTimer: 1.2 + Math.random() * 1.2,
         radius: 22,
         hitsCount: 0,
         hitsNeeded: 5, // Todos los bonus se activan con 5 disparos
@@ -2030,17 +2048,11 @@
     function fireShrapnelSalvo(target, sx, sy, angleOffset = 0) {
       const pellets = 8;
       const speed = 345;
-      const isBetraying = (target.betrayalTurnsLeft || 0) > 0;
-      const disguised = isBetraying ? getBetrayalDisguiseEntity(target) : null;
-      const shotColor = disguised ? disguised.color : target.color;
-      const effectiveOwnerId = disguised ? disguised.id : target.id;
       for (let i = 0; i < pellets; i++) {
         const a = angleOffset + (i * Math.PI * 2) / pellets;
         bullets.push({
-          ownerId: effectiveOwnerId,
-          realShooterId: target.id,
-          color: shotColor,
-          betrayalShot: isBetraying,
+          ownerId: target.id,
+          color: target.color,
           x: sx + Math.cos(a) * 10,
           y: sy + Math.sin(a) * 10,
           vx: Math.cos(a) * speed,
@@ -2048,14 +2060,23 @@
           bouncesLeft: 4
         });
       }
-      spawnBurst(sx, sy, shotColor, 18);
+      spawnBurst(sx, sy, target.color, 18);
     }
 
     function applyEffectToEntity(target, effectCode, sourceLabel, bonusPos = null) {
       if (!target) return;
 
+      // Si recibe Bomba Apestosa y tiene escudo: rompe el escudo por completo pero NO se extiende el 3x3
+      if (effectCode === 'stink' && target.shieldHits > 0) {
+        target.shieldHits = 0;
+        emitGameSound('shield_break');
+        spawnBurst(target.x, target.y, '#93c5fd', 18);
+        showToast(`💥💩 ¡La Bomba Apestosa rompió el escudo de ${target.tag}, pero el escudo evitó que se extendiera!`, target.color, true);
+        return;
+      }
+
       // Si recibe sabotaje y tiene escudo, bloquea consumiendo -1 golpe de escudo
-      if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos' || effectCode === 'betrayal') {
+      if (effectCode === 'freeze' || effectCode === 'slow' || effectCode === 'chaos' || effectCode === 'annihilator') {
         if (target.shieldHits > 0) {
           target.shieldHits = Math.max(0, target.shieldHits - 1);
           if (target.shieldHits === 0) {
@@ -2163,28 +2184,49 @@
         target.debuffTurnsLeft = CHAOS_TURNS;
         target.debuffTurnAccum = 0;
         showToast(`😵‍💫 ${target.tag} en CAOS ${CHAOS_TURNS} turnos (${sourceLabel})`, target.color, true);
-      } else if (effectCode === 'betrayal') {
-        const homeTeam = target.homeTeam || target.team || null;
-        const homeColor = target.homeColor || target.color;
-        target.homeTeam = homeTeam;
-        target.homeColor = homeColor;
-        target.team = homeTeam;
-        target.color = homeColor;
-        target.betrayalTurnsLeft = BETRAYAL_TURNS;
-        target.betrayalTurnAccum = 0;
+      } else if (effectCode === 'annihilator') {
+        const attacker = pickAnnihilatorSourceEntity(target);
+        if (!attacker) return;
 
-        const disguisedEnt = getBetrayalDisguiseEntity(target);
-        const shotColor = disguisedEnt ? disguisedEnt.color : (homeTeam === 'RED' ? '#3b82f6' : '#ef4444');
-        if (modeSelect.value === 'teams' || homeTeam) {
-          const rivalLabel = homeTeam === 'RED' ? 'AZUL' : 'ROJO';
-          showToast(`🕵️ ¡IMPOSTOR! ${target.tag} dispara ${rivalLabel} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
-        } else {
-          const activeRivals = entities.filter((e) => e.id !== target.id && !e.disconnected && !e.surrendered);
-          const label = disguisedEnt
-            ? (activeRivals.length === 1 ? `${disguisedEnt.tag}` : `${disguisedEnt.tag} (menos %)`)
-            : 'rival';
-          showToast(`🕵️ ¡IMPOSTOR! ${target.tag} dispara color de ${label} por ${BETRAYAL_TURNS} turnos (${sourceLabel})`, shotColor, true);
+        // Pinta toda la línea entre atacante y objetivo de inmediato y deja el rayo láser activo por 2s
+        paintLaserLine(attacker.x, attacker.y, target.x, target.y, attacker.id, 18);
+        spawnBurst(target.x, target.y, '#facc15', 22);
+        spawnBurst(attacker.x, attacker.y, '#facc15', 14);
+
+        // Aplica Lento (0.5) por 5 turnos al objetivo (sin congelar)
+        if (target.debuffType !== 'freeze' || target.debuffTurnsLeft <= 0) {
+          target.debuffType = 'slow';
+          target.debuffTurnsLeft = SLOW_TURNS;
+          target.debuffTurnAccum = 0;
         }
+        target.hurtFlashTimer = 0.25;
+
+        laserBeams.push({
+          fromId: attacker.id,
+          toId: target.id,
+          x1: attacker.x,
+          y1: attacker.y,
+          x2: target.x,
+          y2: target.y,
+          attackerColor: attacker.color,
+          ttl: LASER_DURATION,
+          maxTtl: LASER_DURATION,
+          paintAccum: 0
+        });
+
+        const isTeams = modeSelect.value === 'teams' || !!target.team;
+        const reasonTxt = isTeams
+          ? `${attacker.tag} (menos % rival)`
+          : (entities.filter((e) => e.id !== target.id && !e.surrendered).length === 1
+            ? `${attacker.tag}`
+            : `${attacker.tag} (menos %)`);
+        showToast(`⚡ ¡ANIQUILADOR! Rayo láser de ${reasonTxt} → ${target.tag} (${sourceLabel})`, '#facc15', true);
+      } else if (effectCode === 'stink') {
+        const enemyOwner = resolveStinkEnemyOwner(target);
+        paint3x3AroundTower(target, enemyOwner);
+        target.hurtFlashTimer = 0.24;
+        const enemyLabel = enemyOwner ? enemyOwner.tag : 'rival';
+        showToast(`💩 ¡BOMBA APESTOSA! Explotó 3x3 en la torreta de ${target.tag} con color de ${enemyLabel} (${sourceLabel})`, '#92400e', true);
       }
     }
 
@@ -2242,7 +2284,7 @@
         applyEffectToEntity(target, bonus.code, reason, { x: bonus.x, y: bonus.y });
       } else {
         const goodPool = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'];
-        const badPool = ['freeze', 'slow', 'chaos', 'betrayal'];
+        const badPool = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'];
         const isGood = Math.random() < 0.5;
 
         if (isGood) {
@@ -2264,55 +2306,84 @@
       }
     }
 
-    function getBetrayalDisguiseEntity(ent) {
-      if (!ent || (ent.betrayalTurnsLeft || 0) <= 0) return null;
-      const homeTeam = ent.homeTeam || ent.team || null;
+    function pickAnnihilatorSourceEntity(victim) {
+      if (!victim) return null;
       const counts = computeTerritoryCounts();
 
-      if (modeSelect.value === 'teams' || homeTeam) {
-        const rivalTeam = homeTeam === 'RED' ? 'BLUE' : 'RED';
-        const rivals = entities.filter((e) => e.id !== ent.id && e.team === rivalTeam && !e.surrendered);
+      if (modeSelect.value === 'teams' || victim.team) {
+        const rivalTeam = victim.team === 'RED' ? 'BLUE' : 'RED';
+        const rivals = entities.filter((e) => e.id !== victim.id && e.team === rivalTeam && !e.surrendered);
         if (!rivals.length) return null;
-        rivals.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
+        let minPct = Infinity;
+        rivals.forEach((r) => {
+          const c = counts[r.id] || 0;
+          if (c < minPct) minPct = c;
+        });
+        const tied = rivals.filter((r) => (counts[r.id] || 0) === minPct);
+        return tied[Math.floor(Math.random() * tied.length)];
+      }
+
+      const rivals = entities.filter((e) => e.id !== victim.id && !e.surrendered);
+      if (!rivals.length) return null;
+      if (rivals.length === 1) return rivals[0];
+
+      let minPct = Infinity;
+      rivals.forEach((r) => {
+        const c = counts[r.id] || 0;
+        if (c < minPct) minPct = c;
+      });
+      const tied = rivals.filter((r) => (counts[r.id] || 0) === minPct);
+      return tied[Math.floor(Math.random() * tied.length)];
+    }
+
+    function resolveStinkEnemyOwner(victim) {
+      if (!victim) return null;
+      const counts = computeTerritoryCounts();
+
+      if (modeSelect.value === 'teams' || victim.team) {
+        const rivalTeam = victim.team === 'RED' ? 'BLUE' : 'RED';
+        const rivals = entities.filter((e) => e.id !== victim.id && e.team === rivalTeam && !e.surrendered);
+        if (!rivals.length) return null;
+        rivals.sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
         return rivals[0];
       }
 
-      const candidates = entities.filter((e) => e.id !== ent.id && !e.disconnected && !e.surrendered);
-      if (!candidates.length) return null;
-      if (candidates.length === 1) return candidates[0];
-      // Si hay más de 1 contrincante en FFA, elige dinámicamente en ese momento al que tenga menos %
-      candidates.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
-      return candidates[0];
+      const rivals = entities.filter((e) => e.id !== victim.id && !e.surrendered);
+      if (!rivals.length) return null;
+      // En FFA: líder rival (o quien tenga más territorio distinto al jugador castigado)
+      rivals.sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+      return rivals[0];
     }
 
-    function getBetrayalShotColor(ent) {
-      const disguised = getBetrayalDisguiseEntity(ent);
-      if (disguised) return disguised.color;
-      const homeTeam = ent && (ent.homeTeam || ent.team);
-      if (modeSelect.value === 'teams' || homeTeam) {
-        return homeTeam === 'RED' ? '#3b82f6' : '#ef4444';
+    function paint3x3AroundTower(towerEnt, enemyOwnerEnt) {
+      if (!towerEnt || !enemyOwnerEnt) return;
+      const centerCol = Math.min(COLS - 1, Math.max(0, Math.floor(towerEnt.x / CELL_W)));
+      const centerRow = Math.min(ROWS - 1, Math.max(0, Math.floor(towerEnt.y / CELL_H)));
+
+      for (let r = Math.max(0, centerRow - 1); r <= Math.min(ROWS - 1, centerRow + 1); r++) {
+        for (let c = Math.max(0, centerCol - 1); c <= Math.min(COLS - 1, centerCol + 1); c++) {
+          grid[r][c] = enemyOwnerEnt.id;
+        }
       }
-      return ent ? ent.color : '#ffffff';
+      spawnBurst(towerEnt.x, towerEnt.y, enemyOwnerEnt.color, 20);
     }
 
-    function getEntityShotColor(ent) {
-      if ((ent.betrayalTurnsLeft || 0) > 0) {
-        return getBetrayalShotColor(ent) || ent.color;
+    function paintLaserLine(x1, y1, x2, y2, ownerId, brushRadius = 18) {
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const steps = Math.max(8, Math.ceil(dist / 12));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        paintRadius(px, py, brushRadius, ownerId, true);
       }
-      return ent.color;
     }
 
     function spawnSingleBullet(ent, ang) {
       const speed = 345;
-      const isBetraying = (ent.betrayalTurnsLeft || 0) > 0;
-      const disguised = isBetraying ? getBetrayalDisguiseEntity(ent) : null;
-      const shotColor = disguised ? disguised.color : getEntityShotColor(ent);
-      const effectiveOwnerId = disguised ? disguised.id : ent.id;
       bullets.push({
-        ownerId: effectiveOwnerId,
-        realShooterId: ent.id,
-        color: shotColor,
-        betrayalShot: isBetraying,
+        ownerId: ent.id,
+        color: ent.color,
         x: ent.x + Math.cos(ang) * 24,
         y: ent.y + Math.sin(ang) * 24,
         vx: Math.cos(ang) * speed,
@@ -2513,20 +2584,7 @@
         // La cadencia base siempre es 1.0; el ralentizado (por bonus o impacto directo) la baja a 0.5 durante 5 turnos
         ent.baseCadence = 1.0;
 
-        // Descontar turnos de traición (1 turno = 0.48s)
-        if (ent.betrayalTurnsLeft > 0) {
-          ent.betrayalTurnAccum += dt;
-          while (ent.betrayalTurnAccum >= BASE_SHOT_INTERVAL && ent.betrayalTurnsLeft > 0) {
-            ent.betrayalTurnAccum -= BASE_SHOT_INTERVAL;
-            ent.betrayalTurnsLeft--;
-            if (ent.betrayalTurnsLeft === 0) {
-              ent.team = ent.homeTeam || null;
-              ent.color = ent.homeColor || ent.color;
-              ent.betrayalTargetId = null;
-              showToast(`🕵️ ${ent.tag} deja de ser impostor`, ent.color, true);
-            }
-          }
-        }
+
 
         // Descontar segundo turno de Metralla x2 (1 turno = 0.48s) con ángulo girado
         if ((ent.shrapnelVolleysLeft || 0) > 0 && !(ent.debuffType === 'freeze' && ent.debuffTurnsLeft > 0)) {
@@ -2584,6 +2642,22 @@
       for (let i = bonuses.length - 1; i >= 0; i--) {
         const bn = bonuses[i];
         bn.ttl -= dt;
+        if (bn.code === 'stink') {
+          bn.dirTimer = (bn.dirTimer || 0) - dt;
+          if (bn.dirTimer <= 0) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 62;
+            bn.vx = Math.cos(ang) * spd;
+            bn.vy = Math.sin(ang) * spd;
+            bn.dirTimer = 1.0 + Math.random() * 1.0;
+          }
+          bn.x += (bn.vx || 0) * dt;
+          bn.y += (bn.vy || 0) * dt;
+          if (bn.x <= 48) { bn.x = 48; bn.vx = Math.abs(bn.vx || 62); }
+          if (bn.x >= 672) { bn.x = 672; bn.vx = -Math.abs(bn.vx || 62); }
+          if (bn.y <= 48) { bn.y = 48; bn.vy = Math.abs(bn.vy || 62); }
+          if (bn.y >= 492) { bn.y = 492; bn.vy = -Math.abs(bn.vy || 62); }
+        }
         if (bn.ttl <= 0) {
           resolveBonus(bn, true);
         }
@@ -2633,9 +2707,8 @@
         for (let k = 0; k < entities.length; k++) {
           const targetTower = entities[k];
           if (targetTower.surrendered) continue;
-          if (targetTower.id === (b.realShooterId || b.ownerId)) continue;
           if (targetTower.id === b.ownerId) continue;
-          if (!b.betrayalShot && shooter && shooter.team && targetTower.team === shooter.team) continue;
+          if (shooter && shooter.team && targetTower.team === shooter.team) continue;
 
           if (Math.hypot(b.x - targetTower.x, b.y - targetTower.y) <= 22) {
             if (targetTower.shieldHits > 0) {
@@ -2705,14 +2778,28 @@
         const row = Math.min(ROWS - 1, Math.max(0, Math.floor(b.y / CELL_H)));
         const cellOwner = grid[row][col];
         const cellOwnerEnt = cellOwner ? entities.find((e) => e.id === cellOwner) : null;
-        const isFriendlyCell = !b.betrayalShot && (cellOwner === b.ownerId || (
+        const isFriendlyCell = cellOwner === b.ownerId || (
           shooter && shooter.team && cellOwnerEnt && cellOwnerEnt.team === shooter.team
-        ));
+        );
 
         if (!isFriendlyCell) {
           grid[row][col] = b.ownerId;
           spawnBurst(b.x, b.y, b.color, 7);
           bullets.splice(i, 1);
+        }
+      }
+
+      for (let i = laserBeams.length - 1; i >= 0; i--) {
+        const lb = laserBeams[i];
+        lb.ttl -= dt;
+        lb.paintAccum = (lb.paintAccum || 0) + dt;
+        if (lb.paintAccum >= 0.12) {
+          lb.paintAccum = 0;
+          paintLaserLine(lb.x1, lb.y1, lb.x2, lb.y2, lb.fromId, 18);
+          spawnBurst(lb.x2, lb.y2, '#facc15', 4);
+        }
+        if (lb.ttl <= 0) {
+          laserBeams.splice(i, 1);
         }
       }
 
@@ -2739,7 +2826,9 @@
 
       ctx.beginPath();
       ctx.arc(bn.x, bn.y, bn.radius, 0, Math.PI * 2);
-      ctx.fillStyle = bn.invertRing ? '#f8fafc' : 'rgba(15, 23, 42, 0.94)';
+      ctx.fillStyle = bn.code === 'stink'
+        ? 'rgba(30, 41, 59, 0.92)'
+        : (bn.invertRing ? '#f8fafc' : 'rgba(15, 23, 42, 0.94)');
       ctx.fill();
 
       // Anillo base neutro
@@ -2806,12 +2895,53 @@
 
       bullets.forEach((b) => {
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.betrayalShot ? 6.2 : 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = b.betrayalShot ? (b.color || '#ffffff') : '#ffffff';
+        ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = b.betrayalShot ? '#ffffff' : '#0f172a';
+        ctx.strokeStyle = '#0f172a';
         ctx.stroke();
+      });
+
+      laserBeams.forEach((lb) => {
+        const alpha = Math.max(0.25, Math.min(1, lb.ttl / (lb.maxTtl || LASER_DURATION)));
+        const pulse = 1 + 0.22 * Math.sin(performance.now() * 0.035);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+
+        // Halo exterior amarillo intenso
+        ctx.beginPath();
+        ctx.moveTo(lb.x1, lb.y1);
+        ctx.lineTo(lb.x2, lb.y2);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+        ctx.lineWidth = 22 * pulse;
+        ctx.stroke();
+
+        // Haz medio amarillo neón
+        ctx.beginPath();
+        ctx.moveTo(lb.x1, lb.y1);
+        ctx.lineTo(lb.x2, lb.y2);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 10 * pulse;
+        ctx.stroke();
+
+        // Núcleo blanco incandescente
+        ctx.beginPath();
+        ctx.moveTo(lb.x1, lb.y1);
+        ctx.lineTo(lb.x2, lb.y2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Anillo de impacto amarillo en la torreta objetivo
+        ctx.beginPath();
+        ctx.arc(lb.x2, lb.y2, 23 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.restore();
       });
 
       entities.forEach((ent) => {
@@ -2864,16 +2994,15 @@
         const isBotCovering = !!ent.botTakeover;
         const isDisconnected = !!ent.disconnected && !isBotCovering;
         const isSlowOrHit = !isDisconnected && ((ent.debuffTurnsLeft > 0 && ent.debuffType === 'slow') || ent.hurtFlashTimer > 0);
-        const isBlackBetrayal = activeColor === '#111827';
         const barrelFill = isDisconnected
           ? '#475569'
-          : (isBlackBetrayal ? '#111827' : (activeColor || '#ffffff'));
+          : (activeColor || '#ffffff');
         const bodyFill = isDisconnected
           ? '#1e293b'
           : (activeColor || '#0f172a');
         const bodyStroke = isDisconnected
           ? '#64748b'
-          : (isBotCovering ? '#38bdf8' : (isBlackBetrayal ? '#e2e8f0' : (isSlowOrHit ? '#fecaca' : '#ffffff')));
+          : (isBotCovering ? '#38bdf8' : (isSlowOrHit ? '#fecaca' : '#ffffff'));
 
         ctx.save();
         if (isDisconnected) {
@@ -2915,9 +3044,7 @@
             : ent.cadenceMult.toFixed(1));
         ctx.fillStyle = isDisconnected
           ? '#94a3b8'
-          : (isBlackBetrayal
-            ? '#f8fafc'
-            : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5')));
+          : (activeColor ? '#06101c' : (ent.cadenceMult >= 1 ? '#86efac' : '#fca5a5'));
         ctx.font = '900 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -3337,6 +3464,7 @@
           }
           bullets = msg.ended ? [] : (Array.isArray(msg.bullets) ? msg.bullets : []);
           bonuses = msg.ended ? [] : (Array.isArray(msg.bonuses) ? msg.bonuses : []);
+          laserBeams = msg.ended ? [] : (Array.isArray(msg.laserBeams) ? msg.laserBeams : []);
         }
 
         const ceilSec = Math.ceil(matchTimeLeft);
@@ -3404,7 +3532,8 @@
         grid,
         entities,
         bullets,
-        bonuses
+        bonuses,
+        laserBeams
       }, specificClientId);
     }
 
