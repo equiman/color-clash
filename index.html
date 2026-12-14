@@ -80,7 +80,14 @@
 
     .dominance-bar {
       width: 100%;
-      height: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dom-row {
+      width: 100%;
+      height: 22px;
       border-radius: 999px;
       overflow: hidden;
       display: flex;
@@ -101,7 +108,12 @@
       white-space: nowrap;
       overflow: hidden;
       transition: width 0.12s linear;
-      padding: 0 4px;
+      padding: 0 5px;
+      border-right: 1px solid rgba(15, 23, 42, 0.45);
+    }
+
+    .dom-seg:last-child {
+      border-right: none;
     }
 
     .btn {
@@ -1446,25 +1458,44 @@
         const redPct = Math.round((redCount / totalCells) * 100);
         const bluePct = Math.max(0, 100 - redPct);
         dominanceBarEl.innerHTML = `
-          <div class="dom-seg" style="width:${redPct}%;background:#ef4444;">ROJO ${redPct}%</div>
-          <div class="dom-seg" style="width:${bluePct}%;background:#3b82f6;">AZUL ${bluePct}%</div>
+          <div class="dom-row">
+            <div class="dom-seg" style="width:${redPct}%;background:#ef4444;">ROJO ${redPct}%</div>
+            <div class="dom-seg" style="width:${bluePct}%;background:#3b82f6;">AZUL ${bluePct}%</div>
+          </div>
         `;
         return;
       }
 
       let usedPct = 0;
-      const segments = entities.map((e, idx) => {
+      const rankedItems = entities.map((e, idx) => {
         let pct = Math.round(((counts[e.id] || 0) / totalCells) * 100);
         if (idx === entities.length - 1) {
           pct = Math.max(0, 100 - usedPct);
         } else {
           usedPct += pct;
         }
-        const label = pct >= 9 ? `${e.tag} ${pct}%` : (pct >= 4 ? `${pct}%` : '');
-        return `<div class="dom-seg" style="width:${pct}%;background:${e.color};">${label}</div>`;
-      });
+        return {
+          id: e.id,
+          tag: e.tag,
+          color: e.color,
+          pct
+        };
+      }).sort((a, b) => b.pct - a.pct);
 
-      dominanceBarEl.innerHTML = segments.join('');
+      const rowsHtml = [];
+      for (let i = 0; i < rankedItems.length; i += 4) {
+        const chunk = rankedItems.slice(i, i + 4);
+        const rowSum = chunk.reduce((acc, item) => acc + Math.max(1, item.pct), 0);
+        const segs = chunk.map((item, cIdx) => {
+          const rankNum = i + cIdx + 1;
+          const medal = rankNum === 1 ? '👑 ' : '';
+          const visualWidth = (Math.max(1, item.pct) / rowSum) * 100;
+          return `<div class="dom-seg" style="width:${visualWidth.toFixed(2)}%;background:${item.color};">${medal}${item.tag} ${item.pct}%</div>`;
+        }).join('');
+        rowsHtml.push(`<div class="dom-row">${segs}</div>`);
+      }
+
+      dominanceBarEl.innerHTML = rowsHtml.join('');
     }
 
     function paintRadius(cx, cy, radius, ownerId, forceOverwrite = false) {
