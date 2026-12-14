@@ -727,23 +727,28 @@
 
     let activeGuideTab = 'rules';
 
-    const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink'];
+    const ALL_TOGGLABLE_EFFECTS = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield', 'freeze', 'slow', 'chaos', 'annihilator', 'stink'];
     let enabledEffects = new Set(ALL_TOGGLABLE_EFFECTS);
 
     function isEffectEnabled(code) {
       if (code === 'x8') {
-        return enabledEffects.has('x2') && enabledEffects.has('x4');
+        return enabledEffects.has('x2') && enabledEffects.has('x4') && enabledEffects.has('x8');
       }
       return enabledEffects.has(code);
     }
 
     function toggleEffectInRoom(code) {
       if (!ALL_TOGGLABLE_EFFECTS.includes(code)) return;
+      if (code === 'x8' && !enabledEffects.has('x8')) {
+        if (!enabledEffects.has('x2') || !enabledEffects.has('x4')) {
+          showToast('Combo x8 requiere tener activos x2 y x4');
+          return;
+        }
+      }
       if (enabledEffects.has(code)) {
-        // Evitar dejar todas las ventajas o todos los sabotajes vacíos si se desea, o permitir apagar y avisar
-        const posCodes = ['x2', 'x4', 'burst', 'shrapnel', 'bomb', 'shield'];
+        const posCodes = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield'];
         const negCodes = ['freeze', 'slow', 'chaos', 'annihilator', 'stink'];
-        if (posCodes.includes(code) && posCodes.filter((c) => enabledEffects.has(c)).length <= 1) {
+        if (posCodes.includes(code) && posCodes.filter((c) => enabledEffects.has(c) && c !== 'x8').length <= 1 && code !== 'x8') {
           showToast('Debe quedar al menos 1 ventaja activa');
           return;
         }
@@ -752,6 +757,9 @@
           return;
         }
         enabledEffects.delete(code);
+        if ((code === 'x2' || code === 'x4') && enabledEffects.has('x8')) {
+          enabledEffects.delete('x8');
+        }
       } else {
         enabledEffects.add(code);
       }
@@ -1195,10 +1203,10 @@
         const posItems = ['x2', 'x4', 'x8', 'burst', 'shrapnel', 'bomb', 'shield'].map((code) => {
           const m = BONUS_EFFECT_META[code];
           const active = isEffectEnabled(code);
-          const canToggle = code !== 'x8' && isHost;
+          const canToggle = isHost;
           const toggleAttr = canToggle
             ? `data-toggle-effect="${code}" title="Toca para activar o desactivar en esta sala"`
-            : (!isHost && code !== 'x8' ? 'title="Solo el anfitrión puede cambiar la sala"' : '');
+            : 'title="Solo el anfitrión puede cambiar la sala"';
           return `
             <div class="bonus-pill-item ${active ? 'enabled' : 'disabled'} ${canToggle ? 'togglable' : ''}" style="--pill-color:${m.color};" ${toggleAttr}>
               <span class="bonus-color-swatch" style="background:${m.color};"></span>
@@ -2167,7 +2175,7 @@
         if (effectCode === 'x2') target.hadX2 = true;
         if (effectCode === 'x4') target.hadX4 = true;
 
-        const unlockedComboX8 = !!(target.hadX2 && target.hadX4);
+        const unlockedComboX8 = !!(target.hadX2 && target.hadX4 && isEffectEnabled('x8'));
         if (unlockedComboX8) {
           target.powerMult = 8;
           target.bonusShotsLeft = CADENCE_BONUS_SHOTS;
