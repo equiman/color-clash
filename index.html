@@ -1236,8 +1236,8 @@
         startMatchBtn.textContent = '▶ Iniciar';
       }
 
-      const allHumansReady = localReady && Array.from(remotePlayers.values()).every((p) => p.ready);
-      if (humanCount >= 2 && allHumansReady && !matchRunning) {
+      const allHumansReady = Boolean(localReady) && Array.from(remotePlayers.values()).every((p) => Boolean(p.ready));
+      if (humanCount >= 2 && allHumansReady && !matchRunning && !postMatchActive) {
         if (lobbyAutoCountdown === null) {
           lobbyAutoCountdown = 3.0;
         }
@@ -1515,6 +1515,7 @@
 
     function returnToLobbyWithoutWinner(reasonMsg = '🏳️ Todos se rindieron — volviendo a la sala sin ganador') {
       matchRunning = false;
+      resetReadyStatesAfterMatch();
       isSpectator = false;
       postMatchActive = false;
       postMatchTimeLeft = 0;
@@ -1547,10 +1548,26 @@
       showToast(reasonMsg);
     }
 
+    function resetReadyStatesAfterMatch() {
+      localReady = false;
+      lobbyAutoCountdown = null;
+      remotePlayers.forEach((rp) => {
+        rp.ready = false;
+        rp.surrendered = false;
+      });
+      entities.forEach((e) => {
+        if (!e.isBot) {
+          e.ready = false;
+        }
+      });
+      updateReadyButtonUI();
+    }
+
     function finishMatchWithWinner(customSummary = null) {
       matchRunning = false;
       isSpectator = false;
       leftToLobbyMenu = false;
+      resetReadyStatesAfterMatch();
       bullets = [];
       bonuses = [];
       particles = [];
@@ -3337,6 +3354,9 @@
           if (enteredAsMidMatchObserver) {
             showToast('👁️ Partida en curso — entraste como observador hasta la próxima partida');
           }
+        }
+        if (msg.ended) {
+          resetReadyStatesAfterMatch();
         }
         if (msg.ended && !postMatchActive) {
           postMatchActive = true;
