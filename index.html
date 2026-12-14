@@ -200,10 +200,15 @@
     }
 
     .field-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
       gap: 10px;
       margin-bottom: 10px;
-      align-items: flex-end;
+      align-items: end;
+    }
+
+    .field-row > div {
+      min-width: 0;
     }
 
     label {
@@ -216,12 +221,14 @@
 
     input[type="text"], select {
       width: 100%;
+      min-width: 0;
+      height: 38px;
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 0.88rem;
+      padding: 0 10px;
+      font-size: 0.86rem;
       outline: none;
     }
 
@@ -232,10 +239,15 @@
     }
 
     .icon-btn {
-      padding: 8px 10px;
-      font-size: 0.88rem;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      font-size: 0.92rem;
       border-radius: 10px;
       flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .grid-2 {
@@ -553,11 +565,11 @@
       <p class="subtitle">Conquista el tablero, ataca torres rivales y disputa bonus (mínimo 2 participantes).</p>
 
       <div class="field-row">
-        <div style="flex: 0.85;">
+        <div>
           <label for="initialsInput">Tus iniciales (2 a 4 letras)</label>
           <input id="initialsInput" class="initials-input" type="text" maxlength="4" placeholder="ABC" />
         </div>
-        <div style="flex: 1.15;">
+        <div>
           <label for="roomInput">Código de sala (6 alfanumérico)</label>
           <div style="display:flex; gap:6px; align-items:center;">
             <input id="roomInput" type="text" maxlength="6" placeholder="A9K4M2" style="letter-spacing:2px;font-weight:800;text-transform:uppercase;" />
