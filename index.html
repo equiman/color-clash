@@ -1004,7 +1004,7 @@
         tabBody = `
           <div style="display:flex;flex-direction:column;gap:5px;">
             <div>${modeRule}</div>
-            <div>🎯 <strong>Impactos seguidos a torreta:</strong> Golpes 1 al 4 aplican <strong>Lento (0.5)</strong> por <strong>5 turnos</strong> (reinicia cuenta, no acumula). Al <strong>5.º golpe seguido</strong> congela al rival (<strong>6 turnos</strong>) y ralentiza al atacante (<strong>5 turnos</strong>).</div>
+            <div>🎯 <strong>Impactos seguidos a torreta:</strong> Golpes 1 al 4 aplican <strong>Lento (0.5)</strong> por <strong>5 turnos</strong> (reinicia cuenta, no acumula). Al <strong>5.º golpe seguido</strong> congela al rival (<strong>0.0</strong> por <strong>6 turnos</strong>) y le otorga <strong>Escudo (2 golpes)</strong>, mientras que al agresor también lo congela (<strong>0.0</strong> por <strong>6 turnos</strong>) <strong>sin escudo</strong>.</div>
             <div>🔄 <strong>Bonus (máx. 10s):</strong> El borde muestra el <strong>% de colores</strong> que disparan. Se activa al llegar al <strong>100%</strong> (5 tiros) o al vencer los 10s con el jugador de mayor %. Si nadie dispara: los buenos no los gana nadie y los malos se asignan al azar.</div>
             <div>🎁 <strong>Bonus tipo regalo (🎲):</strong> Es una caja sorpresa con <strong>50% de suerte</strong> (otorga un bonus positivo al ganador) y <strong>50% de trampa</strong> (asigna un castigo negativo al que menos disparó).</div>
           </div>
@@ -2163,26 +2163,28 @@
               targetTower.timeSinceLastHit = 0;
 
               if (targetTower.consecutiveHitsCount >= 5) {
-                // 5.º golpe seguido: congela al rival (FREEZE_TURNS) y penaliza con Lento (SLOW_TURNS) al atacante
+                // 5.º golpe seguido: baja a 0 (freeze) al enemigo Y le da Escudo (2 golpes);
+                // al agresor también lo baja a 0 (freeze) SIN escudo.
                 targetTower.consecutiveHitsCount = 0;
                 targetTower.consecutiveHitsByAttacker = null;
                 targetTower.debuffType = 'freeze';
                 targetTower.debuffTurnsLeft = FREEZE_TURNS;
                 targetTower.debuffTurnAccum = 0;
+                targetTower.shieldHits = SHIELD_MAX_HITS;
                 targetTower.hurtFlashTimer = 0.22;
                 playBonusEffectSound('freeze');
+                playBonusEffectSound('shield');
                 spawnBurst(targetTower.x, targetTower.y, BONUS_EFFECT_META.freeze.color, 16);
+                spawnBurst(targetTower.x, targetTower.y, '#60a5fa', 12);
 
                 if (shooter) {
-                  if (shooter.debuffType !== 'freeze' || shooter.debuffTurnsLeft <= 0) {
-                    shooter.debuffType = 'slow';
-                    shooter.debuffTurnsLeft = SLOW_TURNS;
-                    shooter.debuffTurnAccum = 0;
-                  }
-                  shooter.hurtFlashTimer = 0.18;
-                  spawnBurst(shooter.x, shooter.y, BONUS_EFFECT_META.slow.color, 10);
+                  shooter.debuffType = 'freeze';
+                  shooter.debuffTurnsLeft = FREEZE_TURNS;
+                  shooter.debuffTurnAccum = 0;
+                  shooter.hurtFlashTimer = 0.22;
+                  spawnBurst(shooter.x, shooter.y, BONUS_EFFECT_META.freeze.color, 16);
                 }
-                showToast(`❄️ ¡${shooter ? shooter.tag : 'Atacante'} congeló a ${targetTower.tag} (${FREEZE_TURNS}t) y quedó lento (${SLOW_TURNS}t)!`);
+                showToast(`❄️🛡️ ¡5 golpes! ${targetTower.tag} congelado con ESCUDO y ${shooter ? shooter.tag : 'Atacante'} congelado sin escudo (${FREEZE_TURNS}t)`);
               } else {
                 // Golpes 1 al 4: aplica/reinicia Lento (0.5) por SLOW_TURNS desde el último impacto (no acumulable)
                 if (targetTower.debuffType !== 'freeze' || targetTower.debuffTurnsLeft <= 0) {
